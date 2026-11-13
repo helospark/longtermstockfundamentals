@@ -764,7 +764,7 @@ createChartInternal("/financials/total_payout_ratio", "Total payout / net income
 createChartInternal("/financials/rnd_per_ocf", "Usage of operating cash flow", {
   unit: '%',
   label: 'R&D / OCF',
-  tooltip: 'Usage of OCF, when the total < 100% extra cash remains, otherwise extra cash used during that quarter',
+  tooltip: 'Capital allocatino percentage of (operating cash flow + R&D), when the total < 100% extra cash remains, otherwise extra cash used during that quarter. When denomitor is negative data point is omitted.',
   stacked: true,
   suggestedMin: 0,
   suggestedMax: 250,
@@ -796,6 +796,38 @@ createChartInternal("/financials/rnd_per_ocf", "Usage of operating cash flow", {
     "label": "M&A / OCF"
    }
  ]});
+ 
+ 
+
+createChartInternal("/financials/dividend_per_fcf", "Usage of FCF", {
+  unit: '%',
+  label: 'dividend / FCF',
+  tooltip: 'Capital allocatino percentage of FCF, when the total < 100% extra cash remains, otherwise extra cash used during that quarter. When denomitor is negative data point is omitted.',
+  stacked: true,
+  suggestedMin: 0,
+  suggestedMax: 250,
+  suggestedMinOfMax: 150,
+  colorCodeIndices: [1, 2, 3, 5],
+  guidanceHorizontalLine: {
+    yValue: 100,
+    lineWidth: 1,
+    color: 'red'
+  },
+  additionalCharts: [
+   {
+    "url": "/financials/buyback_per_fcf",
+    "label": "Buyback / FCF"
+   },
+   {
+    "url": "/financials/debt_repayment_per_fcf",
+    "label": "Debt repayment / FCF"
+   },
+   {
+    "url": "/financials/mna_per_fcf",
+    "label": "M&A / FCF"
+   }
+ ]});
+ 
 
 
 createSeparatorInternal("Growth")
@@ -914,7 +946,7 @@ createChartInternal("/financials/price", "Price vs calculated fair value", {
     "label": "Calculated fair value"
   }
 ]});
-createChartInternal("/financials/drawdown", "Drawdown", {quarterlyEnabled: false, unit: '%', suggestedMin: 0, suggestedMax: 110});
+createChartInternal("/financials/drawdown", "Drawdown", {quarterlyEnabled: false, unit: '%', suggestedMin: 0, suggestedMax: 110, reverseAxis: true});
 
 createChartInternal("/financials/return_with_reinvested_dividend", "Total returns", {
   label: "Returns with reinvested dividends",
@@ -1178,7 +1210,7 @@ createBubbleChartInternal("/financials/book_vs_buyback_bubble", "Book ratio vs b
   enableTransactionHistory: false,
 });
 
-createChartInternal("/financials/detailed_price", "Stock price", {quarterlyEnabled: false});
+createChartInternal("/financials/detailed_price", "Stock price", {quarterlyEnabled: false, transactionHistoryDefaultState: true});
 
 var currentlySavedCharts = getCurrentlySavedCustomizedCharts();
 for (var k=0; k<currentlySavedCharts.length; ++k) {

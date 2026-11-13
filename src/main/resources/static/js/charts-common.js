@@ -552,12 +552,14 @@ function createChart(urlPath, title, chartOptions) {
   var avgEnabled = chartOptions.avgEnabled === undefined ? false : chartOptions.avgEnabled;
   var quaterlySupported = chartOptions.quarterlyEnabled === undefined ? true : chartOptions.quarterlyEnabled;
   var transactionHistoryEnabled = chartOptions.enableTransactionHistory === undefined ? true : chartOptions.enableTransactionHistory;
+  var transactionHistoryDefaultState = chartOptions.transactionHistoryDefaultState === undefined ? false : chartOptions.transactionHistoryDefaultState;
   var isSecondYAxisNeeded = chartOptions.additionalCharts !== undefined && chartOptions.additionalCharts[0].secondYAxis === true ? true : false;
   var addStockPrefix = chartOptions.addStockPrefix !== undefined ? chartOptions.addStockPrefix : true;
   var continousTooltipCagr = chartOptions.continousTooltipCagr !== undefined ? chartOptions.continousTooltipCagr : false;
   var stacked = chartOptions.stacked !== undefined ? chartOptions.stacked : false;
   var stackedBar = chartOptions.stackedBar !== undefined ? chartOptions.stackedBar : false;
   var turnLogSpaceToCagr = chartOptions.turnLogSpaceToCagr !== undefined ? chartOptions.turnLogSpaceToCagr : false;
+  var reverseAxis = chartOptions.reverseAxis !== undefined ? chartOptions.reverseAxis : false;
   
   if (!addStockPrefix) {
     stockToLoad = "";
@@ -575,15 +577,19 @@ function createChart(urlPath, title, chartOptions) {
   
   var additionalLabelsAtEnd = chartOptions.additionalLabelsAtEnd === undefined ? [] : chartOptions.additionalLabelsAtEnd;
   
+  
+  var colorIndex = (chartOptions.colorCodeIndices !== undefined) ? chartOptions.colorCodeIndices[0] : 0;
+  
   var chartConfig = {
+    onFirstLoadedCallbacks: [],
     type: type,
     data: {
       labels: xValues,
       datasets: [{
         fill: true,
         pointRadius: 2,
-        borderColor: colorPaletteLine[0],
-        backgroundColor: colorPalette[0],
+        borderColor: colorPaletteLine[colorIndex],
+        backgroundColor: colorPalette[colorIndex],
         data: yValues,
         pointHitRadius: 300,
         label: label,
@@ -700,6 +706,10 @@ function createChart(urlPath, title, chartOptions) {
         },
      }
   }
+  if (reverseAxis) {
+    console.log("Reversing");
+    chartConfig.options.scales.y.reverse = true;
+  }
   if (stacked) {
     chartConfig.options.scales.y.stacked = true;
     chartConfig.data.datasets[0].fill = '-1';
@@ -723,6 +733,7 @@ function createChart(urlPath, title, chartOptions) {
   var button=document.createElement("button");
   button.innerHTML = "Logarithmic";
   button.className="floatleft";
+  button.classList.add("toggle-button");
   button.onclick=function() {
       isCurrentlyLinear = chart.options.scales.y.type == 'linear';
       value = (isCurrentlyLinear ? 'logarithmic' : 'linear')
@@ -738,6 +749,7 @@ function createChart(urlPath, title, chartOptions) {
   var startAtZeroButton=document.createElement("button");
   startAtZeroButton.innerHTML = "Zero based";
   startAtZeroButton.className="floatleft pressed";
+  startAtZeroButton.classList.add("toggle-button");
   startAtZeroButton.onclick=function() {
       isCurrentlyEnabled = (chart.options.scales.y.originalMin !== undefined);
 
@@ -757,6 +769,7 @@ function createChart(urlPath, title, chartOptions) {
     var quarterlyButton=document.createElement("button");
     quarterlyButton.innerHTML = "Quarterly";
     quarterlyButton.className="floatleft";
+    quarterlyButton.classList.add("toggle-button");
     if (quarterly) {
       quarterlyButton.classList.add("pressed");
     }
@@ -777,8 +790,10 @@ function createChart(urlPath, title, chartOptions) {
     var transactionsButton=document.createElement("button");
     transactionsButton.innerHTML = "Transactions";
     transactionsButton.className="floatleft";
-    if (quarterly) {
+    transactionsButton.classList.add("toggle-button");
+    if (transactions) {
       transactionsButton.classList.add("pressed");
+      loadAndShowTransactions();
     }
     transactionsButton.onclick=function() {
         transactions = !transactions;
@@ -790,6 +805,9 @@ function createChart(urlPath, title, chartOptions) {
           transactionsButton.classList.remove("pressed");
         }
         doUpdateChart();
+    }
+    if (transactionHistoryDefaultState) {
+       chartConfig.onFirstLoadedCallbacks.push(function() { transactionsButton.onclick() });
     }
     underChartBar.appendChild(transactionsButton);
   }
@@ -893,10 +911,6 @@ function createChart(urlPath, title, chartOptions) {
         startAtZeroButton.classList.add("pressed");
       }
       
-      console.log("################");
-      console.log(chart.options.scales.y.min);
-      console.log(chart.options.scales.y.max);
-      
       if (isCurrentlyEnabled) {
         slider.slider('values', 0, chart.options.scales.y.originalMin);
         slider.slider('values', 1, chart.options.scales.y.originalMax);
@@ -920,7 +934,7 @@ function createChart(urlPath, title, chartOptions) {
 
   
   async function loadAndShowTransactions() {
-      console.log(stockToLoad + " " + chart);
+      console.log("Loading transactions " + stockToLoad + " " + chart);
       const ticker = typeof stockToLoad !== 'undefined' ? stockToLoad : null;
       if (!ticker || typeof chart === 'undefined' || !chart) return;
   
@@ -1213,10 +1227,13 @@ function createChart(urlPath, title, chartOptions) {
                         }
                         if (chartToUpdate == -1) {
                           shouldFill = chartConfig.options.scales.y.stacked === true;
+                          
+                          var colorIndex = (chartOptions.colorCodeIndices !== undefined) ? chartOptions.colorCodeIndices[(elementIndex + 1) % chartOptions.colorCodeIndices.length] : (elementIndex + 1);
+                          
                           var newChart = {
                             pointRadius: 2,
-                            borderColor: colorPaletteLine[(elementIndex + 1) % colorPalette.length],
-                            backgroundColor: colorPalette[(elementIndex + 1) % colorPalette.length],
+                            borderColor: colorPaletteLine[colorIndex % colorPalette.length],
+                            backgroundColor: colorPalette[colorIndex % colorPalette.length],
                             data: newYValues,
                             pointHitRadius: 300,
                             label: element.label,
@@ -1262,6 +1279,7 @@ function createChart(urlPath, title, chartOptions) {
         inView = true;
         if (chart == null) {
           chart = new Chart(canvas, chartConfig);
+          chartConfig.onFirstLoadedCallbacks.forEach(callback => callback(chart));
         }
         doUpdateChart();
   }};

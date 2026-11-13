@@ -152,7 +152,7 @@ public class PortfolioController {
                 WatchlistElement element = new WatchlistElement();
                 element.symbol = stock;
                 element.targetPrice = ownedElement.map(a -> a.targetPrice).orElse(atGlance.latestStockPrice * (atGlance.fvCalculatorMoS / 100.0 + 1.0));
-                element.ownedShares = (int) (100000.0 / atGlance.latestStockPrice);
+                element.ownedShares = (100_000.0 / atGlance.latestStockPrice);
                 element.calculatorParameters = ownedElement.map(a -> a.calculatorParameters).orElse(null);
                 element.moats = ownedElement.isPresent() ? ownedElement.get().moats : null;
                 summaryElements.add(element);
@@ -304,6 +304,11 @@ public class PortfolioController {
                 double latestPriceInReportingCurrency = DataLoader.convertFx(latestPriceInTradingCurrency, data.profile.currency, data.profile.reportedCurrency, now, false)
                         .orElse(atGlance.latestStockPrice);
                 double ownedValue = latestPriceInUsd * currentElement.ownedShares;
+
+                if (!Double.isFinite(ownedValue)) {
+                    continue;
+                }
+
                 Map<String, String> portfolioElement = new HashMap<>();
                 Optional<Double> moat = MoatScoreCalculator.calculate(currentElement.moats);
                 List<HistoricalPriceElement> detailedPrice = null;
@@ -414,7 +419,7 @@ public class PortfolioController {
                         double eps = (double) financialsTtm.incomeStatementTtm.netIncome / financialsTtm.incomeStatementTtm.weightedAverageShsOut;
                         double fcf = (double) financialsTtm.cashFlowTtm.freeCashFlow / financialsTtm.incomeStatementTtm.weightedAverageShsOut;
                         double netAssetsNativeCurrency = (financialsTtm.balanceSheet.totalStockholdersEquity)
-                                * ((double) currentElement.ownedShares / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
+                                * (currentElement.ownedShares / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
 
                         eps = DataLoader.convertFx(eps, data.profile.reportedCurrency, "USD", now, false).orElse(0.0);
                         fcf = DataLoader.convertFx(fcf, data.profile.reportedCurrency, "USD", now, false).orElse(0.0);
@@ -655,6 +660,15 @@ public class PortfolioController {
         }
 
         return GrowthCalculator.getPriceGrowthWithReinvestedDividendsGrowth(data, monthAgo / 12.0, 0).orElse(Double.NaN);
+    }
+
+    public double calculateReturnMonthAgoNonCagr(CompanyFinancials data, LocalDate now, int monthAgo) {
+        int element = Helpers.findIndexWithOrBeforeDate(data.financials, now.minusMonths(monthAgo));
+        if (element == -1) {
+            return Double.NaN;
+        }
+
+        return GrowthCalculator.getPriceGrowthWithReinvestedDividendsGrowthNonCagr(data, monthAgo / 12.0, 0).orElse(Double.NaN);
     }
 
     private double calculatePriceGrowth(List<HistoricalPriceElement> detailedPrice, LocalDate now, LocalDate earlierDate) {

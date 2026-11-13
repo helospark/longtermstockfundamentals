@@ -120,7 +120,9 @@ function showScoreboardModal() {
 
     const processedScores = scores.map((score, index) => {
         const diff = Math.abs(score.guess - score.actual);
-        diffs.push(diff);
+        if (!(score.guess < -5 && score.actual < -5)) {
+          diffs.push(diff);
+        }
 
         let label = { text: 'CORRECT', badge: 'bg-success' };
 

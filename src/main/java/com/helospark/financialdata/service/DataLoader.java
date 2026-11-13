@@ -555,6 +555,13 @@ public class DataLoader {
                 }
             }
         }
+        if (symbol.equals("FISV")) {
+            for (int i = 0; i < incomeStatement.size(); ++i) {
+                if (incomeStatement.get(i).date.equals(LocalDate.of(2026, 9, 30))) {
+                    incomeStatement.get(i).netIncome = 936_000_000L; // goodwill hack
+                }
+            }
+        }
         if (symbol.equals("CPRT")) {
             int index = Helpers.findIndexWithOrBeforeDate(incomeStatement, LocalDate.of(2023, 10, 10));
             if (index != -1) {

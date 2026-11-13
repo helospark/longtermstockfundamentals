@@ -1,5 +1,6 @@
 package com.helospark.financialdata.management.watchlist;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -34,6 +35,7 @@ public class TransactionHistoryController {
         List<PortfolioTransaction> result = portfolioTransactionRepository.getTransactionsByUserEmail(user.getEmail())
                 .stream()
                 .filter(a -> a.getSymbol().equals(ticker))
+                .filter(a -> notBuggyTime(a))
                 .collect(Collectors.toList());
 
         //        var result2 = new ArrayList<>(result);
@@ -41,5 +43,12 @@ public class TransactionHistoryController {
         //        result2.add(new PortfolioTransaction(user.getEmail(), "2022-01-02", "ADBE", -2.0, 111.0, 111.0, 111.0, "USD"));
 
         return result;
+    }
+
+    private boolean notBuggyTime(PortfolioTransaction a) {
+        LocalDateTime time = LocalDateTime.parse(a.getTransactionDateTime());
+        return !(time.getYear() == 2026 &&
+                ((time.getMonth().getValue() == 10 && time.getDayOfMonth() > 27) ||
+                        (time.getMonth().getValue() == 11 && time.getDayOfMonth() <= 3)));
     }
 }

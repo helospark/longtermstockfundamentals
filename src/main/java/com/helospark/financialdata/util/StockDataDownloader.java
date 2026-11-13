@@ -105,7 +105,6 @@ import com.helospark.financialdata.service.SmoothnessCalculator;
 import com.helospark.financialdata.service.StockBasedCompensationCalculator;
 import com.helospark.financialdata.service.SymbolAtGlanceProvider;
 import com.helospark.financialdata.service.TrailingPegCalculator;
-import com.helospark.financialdata.service.exchanges.ExchangeRegion;
 import com.helospark.financialdata.service.exchanges.Exchanges;
 import com.helospark.financialdata.util.glance.AtGlanceData;
 
@@ -121,7 +120,7 @@ public class StockDataDownloader {
     static final Integer NUM_QUARTER = NUM_YEARS * 4;
     static final String FX_BASE_FOLDER = BASE_FOLDER + "/fxratefiles";
     static final String BASE_URL = "https://financialmodelingprep.com/api";
-    static final int RATE_LIMIT_PER_MINUTE = 100;
+    static final int RATE_LIMIT_PER_MINUTE = 50;
     private static final String API_LAYER_API_KEY = System.getProperty("API_LAYER_API_KEY");
     static final int _30_DAYS_AGO = 30;
 
@@ -143,9 +142,9 @@ public class StockDataDownloader {
     }
 
     public static void main(String[] args) throws StreamReadException, DatabindException, IOException {
-        boolean downloadNewData = false;
+        boolean downloadNewData = true;
         boolean downloadFx = false;
-        Set<Exchanges> downloadOnlyExchanges = Exchanges.getExchangesByRegion(ExchangeRegion.US); // or empty set
+        Set<Exchanges> downloadOnlyExchanges = Set.of(); // Exchanges.getExchangesByRegion(ExchangeRegion.US); // or empty set
         //Set<Exchanges> downloadOnlyExchanges = Exchanges.getExchangesByRegion(ExchangeRegion.US);
         statusMessage = "Downloading symbol list";
         progress = 0.0;
@@ -346,7 +345,6 @@ public class StockDataDownloader {
                     continue;
                 }
                 Map<String, DownloadDateData> symbolToDates = loadDateData();
-                var lastDownloaded = symbolToDates.remove(symbol);
 
                 YahooStockDataDownloader.downloadPricesFromYahoo(symbol, true);
                 DownloadDateData lastAttempt = getLastAttempt(symbol, symbolToDates);
@@ -354,15 +352,13 @@ public class StockDataDownloader {
 
                 writeLastAttemptedFile(symbolToDates);
                 DataLoader.clearCache(symbol);
-                DownloadDateData newDownloaded = lastAttempt;
 
-                if (lastDownloaded == null || !lastDownloaded.equals(newDownloaded)) {
-                    Optional<AtGlanceData> information = symbolToSearchData(symbol, 0, currentMonth);
+                Optional<AtGlanceData> information = symbolToSearchData(symbol, 0, currentMonth);
 
-                    if (information.isPresent()) {
-                        companies.put(symbol, information.get());
-                    }
+                if (information.isPresent()) {
+                    companies.put(symbol, information.get());
                 }
+                DataLoader.clearCache(symbol);
             }
             saveSymbolCache(companies);
             symbolAtGlanceProvider.initCache();

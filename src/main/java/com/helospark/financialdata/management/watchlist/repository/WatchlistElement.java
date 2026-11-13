@@ -17,7 +17,7 @@ public class WatchlistElement {
     public List<String> tags = List.of();
     public Double targetPrice;
     public String notes;
-    public int ownedShares = 0;
+    public double ownedShares = 0;
     public CalculatorParameters calculatorParameters;
     public Moats moats;
 
@@ -66,11 +66,11 @@ public class WatchlistElement {
         this.notes = notes;
     }
 
-    public int getOwnedShares() {
+    public double getOwnedShares() {
         return ownedShares;
     }
 
-    public void setOwnedShares(int ownedShares) {
+    public void setOwnedShares(double ownedShares) {
         this.ownedShares = ownedShares;
     }
 

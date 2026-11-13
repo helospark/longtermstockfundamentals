@@ -289,9 +289,18 @@ public class GrowthCalculator {
         }
 
         var oldValue = result.get(oldIndex);
-        var newValue = result.get(newIndex);
+        double oldValueValue = oldValue.value;
+        if (oldValueValue < 0.0) {
+            oldValueValue = 0.0;
+        }
 
-        return Optional.of((newValue.value / oldValue.value - 1.0) * 100.0);
+        var newValue = result.get(newIndex);
+        double newValueValue = newValue.value;
+        if (newValueValue < 0) {
+            newValueValue = 0.0;
+        }
+
+        return Optional.of((newValueValue / oldValueValue - 1.0) * 100.0);
     }
 
     private static double calculateYearsDifference(DateAware financialsNow, DateAware financialThen) {

@@ -7,7 +7,7 @@ public class AddToWatchlistRequest {
     public Double priceTarget;
     public List<String> tags;
     public String notes;
-    public int ownedShares = 0;
+    public double ownedShares = 0;
     public CalculatorParameters calculatorParameters;
     public Moats moats;
 

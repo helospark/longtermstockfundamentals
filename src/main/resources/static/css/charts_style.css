@@ -24,10 +24,33 @@ body {
     width: 0.65em;
     z-index: 2;
 }
-
-.pressed {
-  background-color: #a7a7a7;
+.toggle-button {
+  background-color: #ffffff;
+  border: 1px solid #475569; /* Distinct dark outline */
+  color: #000000;            /* Pure black text */
+  padding: 3px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-right: 2px;
 }
+
+.toggle-button:hover {
+  background-color: #f8fafc;
+  border-color: #0f172a;
+}
+
+/* Pressed state */
+.toggle-button.pressed {
+  background-color: #2563eb; /* Vibrant primary blue */
+  border-color: #1d4ed8;
+  color: #ffffff;
+}
+
+
+
 
 .ui-slider-vertical {
   width: 0.2em;

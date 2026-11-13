@@ -77,7 +77,7 @@ public class FinancialsController {
 
     @GetMapping("/operating_cash_flow_plus_rnd_per_share")
     public List<SimpleDataElement> getOcfPlusRnd(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
-        return getIncomeData(stock, quarterly, endDate, financialsTtm -> (double) operatingCashFlowPlusRnd(financialsTtm) / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
+        return getIncomeData(stock, quarterly, endDate, financialsTtm -> operatingCashFlowPlusRndOrNan(financialsTtm) / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
     }
 
     @GetMapping("/eps_excl_marketing")
@@ -785,7 +785,10 @@ public class FinancialsController {
     public List<SimpleDataElement> getDrawDown(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate);
 
-        return convertToSimpleDataElement(DrawDownService.getDrawdownChart(prices));
+        List<SimpleDateDataElement> drawdownChart = DrawDownService.getDrawdownChart(prices).stream()
+                .map(a -> new SimpleDateDataElement(a.date, 100 - a.value))
+                .collect(Collectors.toList());
+        return convertToSimpleDataElement(drawdownChart);
     }
 
     private List<SimpleDataElement> convertToSimpleDataElement(List<SimpleDateDataElement> drawdownChart) {
@@ -882,44 +885,75 @@ public class FinancialsController {
     @GetMapping("/capex_per_ocf")
     public List<SimpleDataElement> getCapexPerOCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
-                financialsTtm -> toPercentNonNull((double) financialsTtm.cashFlowTtm.capitalExpenditure / operatingCashFlowPlusRnd(financialsTtm)) * -1.0);
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.capitalExpenditure / operatingCashFlowPlusRndOrNan(financialsTtm)) * -1.0);
     }
 
     @GetMapping("/rnd_per_ocf")
     public List<SimpleDataElement> getRndPerOCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
-                financialsTtm -> toPercentNonNull((double) financialsTtm.incomeStatementTtm.researchAndDevelopmentExpenses / operatingCashFlowPlusRnd(financialsTtm)));
+                financialsTtm -> toPercentNonNull(financialsTtm.incomeStatementTtm.researchAndDevelopmentExpenses / operatingCashFlowPlusRndOrNan(financialsTtm)));
     }
 
     @GetMapping("/mna_per_ocf")
     public List<SimpleDataElement> getMnAPerOCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
-                financialsTtm -> toPercentNonNull((double) financialsTtm.cashFlowTtm.acquisitionsNet / operatingCashFlowPlusRnd(financialsTtm)) * -1.0);
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.acquisitionsNet / operatingCashFlowPlusRndOrNan(financialsTtm)) * -1.0);
     }
 
     @GetMapping("/dividend_per_ocf")
     public List<SimpleDataElement> getDividendPerOCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
-        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate, financialsTtm -> toPercentNonNull((double) financialsTtm.cashFlowTtm.dividendsPaid / operatingCashFlowPlusRnd(financialsTtm)) * -1.0);
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate, financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.dividendsPaid / operatingCashFlowPlusRndOrNan(financialsTtm)) * -1.0);
     }
 
     @GetMapping("/buyback_per_ocf")
     public List<SimpleDataElement> getBuybackPerOCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
-                financialsTtm -> toPercentNonNull(((double) -financialsTtm.cashFlowTtm.commonStockRepurchased) / operatingCashFlowPlusRnd(financialsTtm)));
+                financialsTtm -> toPercentNonNull((-financialsTtm.cashFlowTtm.commonStockRepurchased) / operatingCashFlowPlusRndOrNan(financialsTtm)));
     }
 
     @GetMapping("/debt_repayment_per_ocf")
     public List<SimpleDataElement> getDebtRepaymentPerOCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
-                financialsTtm -> toPercentNonNull((double) financialsTtm.cashFlowTtm.debtRepayment / operatingCashFlowPlusRnd(financialsTtm)) * -1.0);
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.debtRepayment / operatingCashFlowPlusRndOrNan(financialsTtm)) * -1.0);
     }
 
     // operating cash flow already subtracts R&D, so readding it here so it can be charted better
-    public long operatingCashFlowPlusRnd(FinancialsTtm financialsTtm) {
-        return financialsTtm.cashFlowTtm.operatingCashFlow + financialsTtm.incomeStatementTtm.researchAndDevelopmentExpenses;
+    public double operatingCashFlowPlusRndOrNan(FinancialsTtm financialsTtm) {
+        return positiveOrNan(financialsTtm.cashFlowTtm.operatingCashFlow + financialsTtm.incomeStatementTtm.researchAndDevelopmentExpenses);
     }
 
     // stacked chart end ---
+
+    @GetMapping("/mna_per_fcf")
+    public List<SimpleDataElement> getMnAPerFCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.acquisitionsNet / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)) * -1.0);
+    }
+
+    private double positiveOrNan(long freeCashFlow) {
+        if (freeCashFlow > 0) {
+            return freeCashFlow;
+        } else {
+            return Double.NaN;
+        }
+    }
+
+    @GetMapping("/dividend_per_fcf")
+    public List<SimpleDataElement> getDividendPerFCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate, financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.dividendsPaid / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)) * -1.0);
+    }
+
+    @GetMapping("/buyback_per_fcf")
+    public List<SimpleDataElement> getBuybackPerFCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull((-financialsTtm.cashFlowTtm.commonStockRepurchased) / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)));
+    }
+
+    @GetMapping("/debt_repayment_per_fcf")
+    public List<SimpleDataElement> getDebtRepaymentPerFCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.debtRepayment / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)) * -1.0);
+    }
 
     // return breakdown stacked chart start
 

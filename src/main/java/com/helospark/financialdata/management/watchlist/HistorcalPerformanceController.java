@@ -31,10 +31,13 @@ import com.helospark.financialdata.domain.FinancialsTtm;
 import com.helospark.financialdata.domain.SimpleDataElement;
 import com.helospark.financialdata.management.user.GenericResponseAccountResult;
 import com.helospark.financialdata.management.user.LoginController;
-import com.helospark.financialdata.management.watchlist.repository.MessageCompresser;
+import com.helospark.financialdata.management.user.repository.User;
+import com.helospark.financialdata.management.watchlist.domain.Portfolio;
 import com.helospark.financialdata.management.watchlist.repository.PortfolioPerformanceHistoryElement;
 import com.helospark.financialdata.management.watchlist.repository.PortfolioPerformanceHistorySegmentedRepository;
 import com.helospark.financialdata.management.watchlist.repository.SimpleHolding;
+import com.helospark.financialdata.management.watchlist.repository.WatchlistElement;
+import com.helospark.financialdata.management.watchlist.repository.WatchlistService;
 import com.helospark.financialdata.service.DataLoader;
 import com.helospark.financialdata.service.FinancialDataMerger;
 import com.helospark.financialdata.service.GrowthCalculator;
@@ -59,11 +62,15 @@ public class HistorcalPerformanceController {
     @Autowired
     private LoginController loginController;
     @Autowired
-    private MessageCompresser messageCompresser;
-    @Autowired
     private SymbolAtGlanceProvider atGlanceProvider;
     @Autowired
     private FinancialDataMerger merger;
+    @Autowired
+    private SavePortfolioHistoryJob savePortfolioHistoryJob;
+    @Autowired
+    private PortfolioController portfolioController;
+    @Autowired
+    private WatchlistService watchlistService;
 
     private static Striped<Lock> duplicateLoadLocks = Striped.lock(1000);
 
@@ -338,7 +345,7 @@ public class HistorcalPerformanceController {
 
             for (var holding : holdings) {
                 String stock = holding.ticket;
-                int owned = holding.count;
+                double owned = holding.count;
                 var data = DataLoader.readFinancials(stock);
                 int index = Helpers.findIndexWithOrBeforeDate(data.financials, date);
                 int indexYrsAgo = Helpers.findIndexWithOrBeforeDate(data.financials, date.minusYears(4));
@@ -499,16 +506,36 @@ public class HistorcalPerformanceController {
     }
 
     public List<PortfolioPerformanceHistoryElement> getHistoricalPortfolioElements(HttpServletRequest request) {
-        Optional<DecodedJWT> user = loginController.getJwt(request);
-        if (!user.isPresent()) {
-            throw new WatchlistPermissionDeniedException("Not logged in");
-        }
+        User user = loginController.findUserOrThrow(request);
         List<PortfolioPerformanceHistoryElement> historicalPerformance = getHistoricalPerformance(user);
+
+        List<WatchlistElement> watchlistElements = watchlistService.readWatchlistFromDb(user.getEmail())
+                .stream()
+                .filter(element -> element.ownedShares > 0)
+                .collect(Collectors.toList());
+
+        if (watchlistElements.size() > 0 && notSameDateAsLastSaved(historicalPerformance)) {
+            Portfolio result = portfolioController.createSummaryTable(true, watchlistElements, false);
+
+            PortfolioPerformanceHistoryElement toSave = savePortfolioHistoryJob.convert(user, result, watchlistElements, LocalDate.now());
+
+            List<PortfolioPerformanceHistoryElement> updatedHistoricalPerformance = new ArrayList<>(historicalPerformance);
+            updatedHistoricalPerformance.add(toSave);
+            historicalPerformance = updatedHistoricalPerformance;
+        }
+
         return historicalPerformance;
     }
 
-    public List<PortfolioPerformanceHistoryElement> getHistoricalPerformance(Optional<DecodedJWT> user) {
-        List<PortfolioPerformanceHistoryElement> result = new ArrayList<>(portfolioHistoricalRepository.readHistoricalPortfolio(user.get().getSubject()));
+    public boolean notSameDateAsLastSaved(List<PortfolioPerformanceHistoryElement> historicalPerformance) {
+        if (historicalPerformance.isEmpty()) {
+            return true;
+        }
+        return !LocalDate.now().equals(historicalPerformance.get(historicalPerformance.size() - 1).date);
+    }
+
+    public List<PortfolioPerformanceHistoryElement> getHistoricalPerformance(User user) {
+        List<PortfolioPerformanceHistoryElement> result = new ArrayList<>(portfolioHistoricalRepository.readHistoricalPortfolio(user.getEmail()));
 
         Collections.sort(result, (a, b) -> a.getDate().compareTo(b.getDate()));
 

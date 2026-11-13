@@ -81,7 +81,7 @@ public class SavePortfolioHistoryJob {
         }
     }
 
-    private PortfolioPerformanceHistoryElement convert(User user, Portfolio portfolio, List<WatchlistElement> watchlistElements, LocalDate currentDate) {
+    public PortfolioPerformanceHistoryElement convert(User user, Portfolio portfolio, List<WatchlistElement> watchlistElements, LocalDate currentDate) {
         PortfolioPerformanceHistoryElement result = new PortfolioPerformanceHistoryElement();
         result.setDate(currentDate);
         result.setEmail(user.getEmail());

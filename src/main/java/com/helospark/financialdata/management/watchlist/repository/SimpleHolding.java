@@ -9,9 +9,9 @@ public class SimpleHolding {
     @JsonProperty("t")
     public String ticket;
     @JsonProperty("c")
-    public int count;
+    public double count;
 
-    public SimpleHolding(String ticket, int count) {
+    public SimpleHolding(String ticket, double count) {
         this.ticket = ticket;
         this.count = count;
     }
@@ -27,11 +27,11 @@ public class SimpleHolding {
         this.ticket = ticket;
     }
 
-    public int getCount() {
+    public double getCount() {
         return count;
     }
 
-    public void setCount(int count) {
+    public void setCount(double count) {
         this.count = count;
     }
 

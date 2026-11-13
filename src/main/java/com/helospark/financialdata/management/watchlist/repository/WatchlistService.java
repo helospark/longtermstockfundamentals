@@ -282,7 +282,8 @@ public class WatchlistService {
 
     public void saveToWatchlist(String email, AddToWatchlistRequest request, AccountType accountType) {
         var elementToUpdate = new WatchlistElement();
-        int previouslyOwnedShares = elementToUpdate.ownedShares;
+        double previouslyOwnedShares = watchlistSegmentedRepository.readWatchlistByEmailAndStock(email, request.symbol).map(a -> a.ownedShares).orElse(0.0);
+        elementToUpdate.email = email;
         elementToUpdate.notes = escapeSymbols(request.notes);
         elementToUpdate.symbol = request.symbol;
         elementToUpdate.tags = escapeSymbols(stripTags(request.tags));
@@ -299,8 +300,8 @@ public class WatchlistService {
             elementToUpdate.moats = request.moats;
         }
 
-        if (previouslyOwnedShares != request.ownedShares) {
-            int changeAmount = request.ownedShares - previouslyOwnedShares;
+        if (Math.abs(previouslyOwnedShares - request.ownedShares) >= 0.01) {
+            double changeAmount = request.ownedShares - previouslyOwnedShares;
             double latestPriceInTrandingCurrency = latestPriceProvider.provideLatestPrice(request.symbol);
             double changeValue = changeAmount * latestPriceInTrandingCurrency;
             String currency = request.symbol.startsWith("CASH.") ? request.symbol.replaceAll("CASH.", "") : readCurrencyFromFinancials(request);
@@ -310,7 +311,7 @@ public class WatchlistService {
             transaction.setUserEmail(email);
             transaction.setTransactionDateTime(LocalDateTime.now().toString());
             transaction.setSymbol(request.symbol);
-            transaction.setAmountChange((double) changeAmount);
+            transaction.setAmountChange(changeAmount);
             transaction.setTransactionValue(changeValue);
             transaction.setTransactionValueUsd(changeValueUsd);
             transaction.setCurrency(currency);
