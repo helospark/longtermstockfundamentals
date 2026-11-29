@@ -33,6 +33,7 @@ import com.helospark.financialdata.management.user.GenericResponseAccountResult;
 import com.helospark.financialdata.management.user.LoginController;
 import com.helospark.financialdata.management.user.repository.User;
 import com.helospark.financialdata.management.watchlist.domain.Portfolio;
+import com.helospark.financialdata.management.watchlist.repository.LatestPriceProvider;
 import com.helospark.financialdata.management.watchlist.repository.PortfolioPerformanceHistoryElement;
 import com.helospark.financialdata.management.watchlist.repository.PortfolioPerformanceHistorySegmentedRepository;
 import com.helospark.financialdata.management.watchlist.repository.SimpleHolding;
@@ -56,6 +57,7 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping("/historical-performance")
 public class HistorcalPerformanceController {
     private static final Logger LOGGER = LoggerFactory.getLogger(HistorcalPerformanceController.class);
+    private static final int GROWTH_RATE_SMOOTHIN = 2;
 
     @Autowired
     private PortfolioPerformanceHistorySegmentedRepository portfolioHistoricalRepository;
@@ -71,6 +73,8 @@ public class HistorcalPerformanceController {
     private PortfolioController portfolioController;
     @Autowired
     private WatchlistService watchlistService;
+    @Autowired
+    private LatestPriceProvider latestPriceProvider;
 
     private static Striped<Lock> duplicateLoadLocks = Striped.lock(1000);
 
@@ -314,7 +318,12 @@ public class HistorcalPerformanceController {
         List<PortfolioPerformanceHistoryElement> historicalPerformance = getHistoricalPortfolioElements(request);
         List<ExtendedHistoricalChartElement> result = new ArrayList<>();
 
+        long time = System.currentTimeMillis();
         List<FinancialsTtm> mergedEntities = merger.createdWeightedPortfolio(historicalPerformance);
+
+        System.out.println("Merge: " + (System.currentTimeMillis() - time));
+
+        time = System.currentTimeMillis();
 
         int historicalIndex = 0;
         for (var element : historicalPerformance) {
@@ -346,11 +355,17 @@ public class HistorcalPerformanceController {
             for (var holding : holdings) {
                 String stock = holding.ticket;
                 double owned = holding.count;
+
+                if (stock.startsWith("CASH.")) {
+                    cashUsd += DataLoader.convertFx(owned, stock.replaceAll("CASH.", ""), "USD", date, false).orElse(0.0);
+                    continue;
+                }
+
                 var data = DataLoader.readFinancials(stock);
                 int index = Helpers.findIndexWithOrBeforeDate(data.financials, date);
-                int indexYrsAgo = Helpers.findIndexWithOrBeforeDate(data.financials, date.minusYears(4));
+                int indexYrsAgo = Helpers.findIndexWithOrBeforeDate(data.financials, date.minusYears(GROWTH_RATE_SMOOTHIN));
 
-                for (int i = 3 * 12; i >= 2 * 12 && indexYrsAgo == -1; --i) {
+                for (int i = GROWTH_RATE_SMOOTHIN * 12; i >= (GROWTH_RATE_SMOOTHIN / 2) * 12 && indexYrsAgo == -1; --i) {
                     indexYrsAgo = Helpers.findIndexWithOrBeforeDate(data.financials, date.minusMonths(i));
                 }
 
@@ -364,34 +379,41 @@ public class HistorcalPerformanceController {
                 var financialTtm = data.financials.get(index);
                 double ownedValue = financialTtm.priceUsd * owned;
 
-                if (!stock.startsWith("CASH.")) {
-                    double revenueGrowth = Double.isFinite(atGlance.revenueGrowth) ? atGlance.revenueGrowth : calculateGrowth(data, d -> (double) d.incomeStatementTtm.revenue, date);
-
-                    totalExCash += ownedValue;
-                    totalEarnings += DataLoader.convertFx(financialTtm.incomeStatementTtm.eps * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                    totalFcf += DataLoader.convertFx(((double) financialTtm.cashFlowTtm.freeCashFlow / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                    totalShareChange += orZero(atGlance.shareCountGrowth2yr * ownedValue);
-                    totalAltman += orZero(atGlance.altman * ownedValue);
-                    totalRevenueGrowth += orZero(revenueGrowth * ownedValue);
-                    if (indexYrsAgo != -1) {
-                        var yrsAgoFinancial = data.financials.get(indexYrsAgo);
-                        double fcfAmountThen = (((double) yrsAgoFinancial.cashFlowTtm.freeCashFlow / yrsAgoFinancial.incomeStatementTtm.weightedAverageShsOut) * ownedValue);
-                        double fcfAmountNow = (((double) financialTtm.cashFlowTtm.freeCashFlow / financialTtm.incomeStatementTtm.weightedAverageShsOut) * ownedValue);
-                        double epsAmountThen = yrsAgoFinancial.incomeStatementTtm.eps * ownedValue;
-                        double epsAmountNow = financialTtm.incomeStatementTtm.eps * ownedValue;
-
-                        totalEPS4YrsAgo += DataLoader.convertFx(epsAmountThen, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                        totalFCF4YrsAgo += DataLoader.convertFx(fcfAmountThen, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                        totalEPSNow += DataLoader.convertFx(epsAmountNow, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                        totalFCFNow += DataLoader.convertFx(fcfAmountNow, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                if (date.equals(LocalDate.now())) {
+                    var tradingCurrency = Optional.ofNullable(data.profile.currency).orElse("");
+                    double latestPriceInTradingCurrency = latestPriceProvider.provideLatestPrice(stock);
+                    double priceInUsd = DataLoader.convertFx(latestPriceInTradingCurrency, tradingCurrency, "USD", LocalDate.now(), true).orElse(latestPriceInTradingCurrency);
+                    if (tradingCurrency.equals("GBp")) {
+                        priceInUsd /= 100;
                     }
-                    totalRevenueOwned += DataLoader.convertFx((financialTtm.incomeStatementTtm.revenue / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                    investmentScoreSum += InvestmentScoreCalculator.calculate(data, offsetYear).orElse(0.0) * ownedValue;
-                    pietroskyTotal += PietroskyScoreCalculator.calculatePietroskyScore(data, financialTtm).orElse(0) * ownedValue;
-                    cashUsd += DataLoader.convertFx(((double) financialTtm.balanceSheet.cashAndCashEquivalents / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                } else {
-                    cashUsd += DataLoader.convertFx(financialTtm.incomeStatementTtm.eps * owned, stock.replaceAll("CASH.", ""), "USD", date, false).orElse(0.0);
+
+                    ownedValue = priceInUsd * owned;
                 }
+
+                double revenueGrowth = Double.isFinite(atGlance.revenueGrowth) ? atGlance.revenueGrowth : calculateGrowth(data, d -> (double) d.incomeStatementTtm.revenue, date);
+
+                totalExCash += ownedValue;
+                totalEarnings += DataLoader.convertFx(financialTtm.incomeStatementTtm.eps * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                totalFcf += DataLoader.convertFx(((double) financialTtm.cashFlowTtm.freeCashFlow / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                totalShareChange += orZero(atGlance.shareCountGrowth2yr * ownedValue);
+                totalAltman += orZero(atGlance.altman * ownedValue);
+                totalRevenueGrowth += orZero(revenueGrowth * ownedValue);
+                if (indexYrsAgo != -1) {
+                    var yrsAgoFinancial = data.financials.get(indexYrsAgo);
+                    double fcfAmountThen = (((double) yrsAgoFinancial.cashFlowTtm.freeCashFlow / yrsAgoFinancial.incomeStatementTtm.weightedAverageShsOut) * ownedValue);
+                    double fcfAmountNow = (((double) financialTtm.cashFlowTtm.freeCashFlow / financialTtm.incomeStatementTtm.weightedAverageShsOut) * ownedValue);
+                    double epsAmountThen = yrsAgoFinancial.incomeStatementTtm.eps * ownedValue;
+                    double epsAmountNow = financialTtm.incomeStatementTtm.eps * ownedValue;
+
+                    totalEPS4YrsAgo += DataLoader.convertFx(epsAmountThen, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                    totalFCF4YrsAgo += DataLoader.convertFx(fcfAmountThen, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                    totalEPSNow += DataLoader.convertFx(epsAmountNow, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                    totalFCFNow += DataLoader.convertFx(fcfAmountNow, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                }
+                totalRevenueOwned += DataLoader.convertFx((financialTtm.incomeStatementTtm.revenue / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
+                investmentScoreSum += InvestmentScoreCalculator.calculate(data, offsetYear).orElse(0.0) * ownedValue;
+                pietroskyTotal += PietroskyScoreCalculator.calculatePietroskyScore(data, financialTtm).orElse(0) * ownedValue;
+                cashUsd += DataLoader.convertFx(((double) financialTtm.balanceSheet.cashAndCashEquivalents / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
             }
 
             var entity = mergedEntities.get(historicalIndex);
@@ -400,8 +422,8 @@ public class HistorcalPerformanceController {
 
             currentExtendedElement.shareChange = totalShareChange / totalExCash;
             currentExtendedElement.revenueGrowth = totalRevenueGrowth / totalExCash;
-            currentExtendedElement.epsGrowth = GrowthCalculator.calculateGrowth(totalEPSNow, totalEPS4YrsAgo, 4);
-            currentExtendedElement.fcfGrowth = GrowthCalculator.calculateGrowth(totalFCFNow, totalFCF4YrsAgo, 4);
+            currentExtendedElement.epsGrowth = GrowthCalculator.calculateGrowth(totalEPSNow, totalEPS4YrsAgo, GROWTH_RATE_SMOOTHIN);
+            currentExtendedElement.fcfGrowth = GrowthCalculator.calculateGrowth(totalFCFNow, totalFCF4YrsAgo, GROWTH_RATE_SMOOTHIN);
 
             currentExtendedElement.totalAttributableRevenue = totalRevenueOwned;
             currentExtendedElement.cash = cashUsd;
@@ -440,6 +462,7 @@ public class HistorcalPerformanceController {
 
             ++historicalIndex;
         }
+        System.out.println("Calculate: " + (System.currentTimeMillis() - time));
 
         return result;
     }

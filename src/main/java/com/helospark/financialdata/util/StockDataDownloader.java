@@ -142,7 +142,7 @@ public class StockDataDownloader {
     }
 
     public static void main(String[] args) throws StreamReadException, DatabindException, IOException {
-        boolean downloadNewData = true;
+        boolean downloadNewData = false;
         boolean downloadFx = false;
         Set<Exchanges> downloadOnlyExchanges = Set.of(); // Exchanges.getExchangesByRegion(ExchangeRegion.US); // or empty set
         //Set<Exchanges> downloadOnlyExchanges = Exchanges.getExchangesByRegion(ExchangeRegion.US);
@@ -674,6 +674,10 @@ public class StockDataDownloader {
         LocalDate now = LocalDate.now();
         LocalDate targetDate = LocalDate.of(now.getYear() - offsetYeari, month, 1);
 
+        if (symbol.equals("VWCE.DE")) {
+            System.out.print("asd");
+        }
+
         if (company.financials.isEmpty() || company.profile == null) {
             return Optional.empty();
         }
@@ -1027,7 +1031,7 @@ public class StockDataDownloader {
                 currencyToValuePairsNew.put(entry2.getKey().substring(3), entry2.getValue());
             }
 
-            response.rates.put(entry.getKey(), currencyToValuePairsNew);
+            response.rates.put(LocalDate.parse(entry.getKey()), currencyToValuePairsNew);
         }
 
         return response;

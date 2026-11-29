@@ -250,6 +250,7 @@ public class YahooStockDataDownloader {
         HistoricalPrice resultHistoricalPrices = new HistoricalPrice();
         resultHistoricalPrices.historical = resultPrices;
 
+        new File(BASE_FOLDER + "/fundamentals/" + symbol).mkdirs();
         if (downloadToRealFile) {
             StockDataDownloader.objectMapper.writeValue(new File(BASE_FOLDER + "/fundamentals/" + symbol + "/historical-price.json"), resultHistoricalPrices);
         } else {
@@ -441,7 +442,9 @@ public class YahooStockDataDownloader {
             HistoricalPriceElement element = new HistoricalPriceElement();
             element.close = price;
             element.date = timestamp;
-            prices.add(element);
+            if (element.close > 0.0000001) {
+                prices.add(element);
+            }
         }
 
         String currency = data.get("meta").get("currency").asText();

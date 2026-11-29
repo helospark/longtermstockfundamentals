@@ -53,7 +53,7 @@ public class FinancialDataMerger {
                 continue;
             }
 
-            double weight = (double) holding.count / company.financials.get(index).incomeStatementTtm.weightedAverageShsOut;
+            double weight = holding.count / company.financials.get(index).incomeStatementTtm.weightedAverageShsOut;
 
             constituents.add(new WeightedConstituent(holding.ticket, weight));
 
@@ -95,6 +95,7 @@ public class FinancialDataMerger {
         incomeStatement.eps = incomeStatement.netIncome / incomeStatement.weightedAverageShsOut;
 
         FinancialsTtm ttm = new FinancialsTtm();
+        ttm.date = date;
         ttm.balanceSheet = balanceSheet;
         ttm.incomeStatement = incomeStatement;
         ttm.incomeStatementTtm = incomeStatement;

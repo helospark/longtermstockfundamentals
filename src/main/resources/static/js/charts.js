@@ -593,7 +593,24 @@ createChartInternal("/financials/altmanz", "Altman Z score", {
   quarterlyEnabled: false,
   avgEnabled: true,
   dropOutliers: true
-
+});
+createChartInternal("/financials/runrate", "Runrate in months", {
+  quarterlyEnabled: false,
+  avgEnabled: true,
+  dropOutliers: true,
+  suggestedMin: 0,
+  suggestedMax: 60,
+  label: "Runrate",
+  additionalCharts: [
+    {
+      "url": "/financials/runrate_conservative",
+      "label": "Conservative runrate"
+    },
+    {
+      "url": "/financials/runrate_optimistic",
+      "label": "Optimistic runrate"
+    }
+  ]
 });
 createChartInternal("/financials/interest_coverage", "EBIT / interest", {unit: 'x'});
 createChartInternal("/financials/sloan", "Sloan ratio", {
@@ -948,6 +965,25 @@ createChartInternal("/financials/price", "Price vs calculated fair value", {
 ]});
 createChartInternal("/financials/drawdown", "Drawdown", {quarterlyEnabled: false, unit: '%', suggestedMin: 0, suggestedMax: 110, reverseAxis: true});
 
+createChartInternal("/financials/volatility", "Volatility", {
+  label: "Volatiltiy",
+  quarterlyEnabled: false,
+  suggestedMin: 0,
+  suggestedMax: 110,
+  guidanceHorizontalLine: {
+    yValue: 30,
+    lineWidth: 1,
+    color: 'red'
+  },
+  slider: {
+    id: "days",
+    parameterName: "days",
+    min: 100,
+    max: 600,
+    default: 200
+  }
+});
+
 createChartInternal("/financials/return_with_reinvested_dividend", "Total returns", {
   label: "Returns with reinvested dividends",
   quarterlyEnabled: false,
@@ -1210,7 +1246,18 @@ createBubbleChartInternal("/financials/book_vs_buyback_bubble", "Book ratio vs b
   enableTransactionHistory: false,
 });
 
-createChartInternal("/financials/detailed_price", "Stock price", {quarterlyEnabled: false, transactionHistoryDefaultState: true});
+createChartInternal("/financials/detailed_price", "Stock price",{
+  quarterlyEnabled: false,
+  transactionHistoryDefaultState: true,
+  slider: {
+    id: "detailed_price_percent",
+    parameterName: "percent",
+    min: 1,
+    max: 100,
+    default: 100,
+    onReleaseTrigger: true
+  }
+});
 
 var currentlySavedCharts = getCurrentlySavedCustomizedCharts();
 for (var k=0; k<currentlySavedCharts.length; ++k) {

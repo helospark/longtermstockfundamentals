@@ -87,6 +87,16 @@ public class ViewController {
         }
     }
 
+    @GetMapping("/etf/{stock}")
+    public String etf(@PathVariable("stock") String stock, Model model, HttpServletRequest request, RedirectAttributes redirectAttributes) {
+        if (!symbolIndexProvider.doesCompanyExists(stock)) {
+            return "redirect:/stock/AAPL?error=Stock not found";
+        } else {
+            fillModelWithCommonStockData(stock, model, request);
+            return "etf";
+        }
+    }
+
     @GetMapping("/reference-tables")
     public String referenceTables(Model model, @RequestParam(defaultValue = "AAPL", name = "stock", required = false) String stock, HttpServletRequest request) {
         model.addAttribute("stock", stock);

@@ -2,6 +2,8 @@ package com.helospark.financialdata.service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,6 +37,12 @@ public class Helpers {
             }
         }
         return -1;
+    }
+
+    public static int findIndexWithOrBeforeDateReversed(List<? extends DateAware> elements, LocalDate date) {
+        List<? extends DateAware> tmpReversed = new ArrayList<>(elements); // not efficient solution for nowS
+        Collections.reverse(tmpReversed);
+        return findIndexWithOrBeforeDate(tmpReversed, date);
     }
 
     public static long daysBetween(LocalDate date1, LocalDate date2) {

@@ -37,20 +37,20 @@ public class ParameterFinderBacktest {
     private static final List<String> EXCHANGES = List.of("NASDAQ", "NYSE");
     private static final double MINIMUM_MARKET_CAP = 100.0;
 
-    private static final YearIntervalGeneratorStrategy INTERVAL_GENERATOR_STRATEGY = new IntervalBasedRandomYearGeneratorStrategy(new YearRange(2013, 2014), new YearRange(2021, 2022));
+    private static final YearIntervalGeneratorStrategy INTERVAL_GENERATOR_STRATEGY = new IntervalBasedRandomYearGeneratorStrategy(new YearRange(2013, 2014), new YearRange(2020, 2021));
 
-    private static final double MINIMUM_BEAT_PERCENT = 95.0;
+    private static final double MINIMUM_BEAT_PERCENT = 90.0;
     private static final double MINIMUM_INVEST_COUNT_PERCENT = 85.0;
 
-    private static final double MINIMUM_TRANSACTION_COUNT_AVG_QUARTER = 4;
+    private static final double MINIMUM_TRANSACTION_COUNT_AVG_QUARTER = 2;
     private static final double MAXIMUM_TRANSACTION_COUNT_AVG_QUARTER = 20;
 
     private static final int MIN_PARAMS = 4;
-    private static final int MAX_PARAMS = 7;
+    private static final int MAX_PARAMS = 8;
 
     private static final int RESULT_QUEUE_SIZE = 60;
 
-    private static final boolean USE_CURRENT_DATE_FILTER = false;
+    private static final boolean USE_CURRENT_DATE_FILTER = true;
     private static final boolean JUST_BEST_PARAMS = true;
 
     // Test what if this program was run on date, or null for latest date

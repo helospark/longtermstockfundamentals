@@ -1,8 +1,11 @@
 package com.helospark.financialdata.service;
 
+import static com.helospark.financialdata.CommonConfig.BASE_FOLDER;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -226,6 +229,24 @@ public class SymbolAtGlanceProvider {
             if (symbols.get(i).equalsIgnoreCase(stock)) {
                 return true;
             }
+        }
+        if (!stock.matches("[a-zA-Z0-9._-]+")) {
+            return false;
+        }
+        Path basePath = Path.of(BASE_FOLDER, "fundamentals").toAbsolutePath().normalize();
+
+        Path dataPath = basePath
+                .resolve(stock)
+                .resolve("income-statement.json")
+                .normalize();
+
+        // Additional protection against directory traversal
+        if (!dataPath.startsWith(basePath)) {
+            return false;
+        }
+
+        if (dataPath.toFile().exists()) {
+            return true;
         }
         return false;
     }

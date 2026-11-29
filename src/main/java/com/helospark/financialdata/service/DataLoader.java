@@ -69,6 +69,8 @@ public class DataLoader {
     static Cache<String, List<HistoricalPriceElement>> priceHistoryCache;
 
     static Cache<String, FxRatesResponse> fxCache;
+    static Cache<String, Boolean> knownMissingFxFiles;
+    static Cache<String, Double> fxConversionOnDateCache;
     static Cache<Exchanges, Set<String>> exchangeSymbolCache;
     static List<TresuryRate> tresuryRateCache;
     static List<String> currencyListCache;
@@ -96,6 +98,16 @@ public class DataLoader {
                 .build();
 
         fxCache = Caffeine.newBuilder()
+                .expireAfterWrite(1, TimeUnit.DAYS)
+                .maximumSize(fcCacheSize)
+                .build();
+
+        knownMissingFxFiles = Caffeine.newBuilder()
+                .expireAfterWrite(1, TimeUnit.DAYS)
+                .maximumSize(fcCacheSize)
+                .build();
+
+        fxConversionOnDateCache = Caffeine.newBuilder()
                 .expireAfterWrite(1, TimeUnit.DAYS)
                 .maximumSize(fcCacheSize)
                 .build();
@@ -225,8 +237,6 @@ public class DataLoader {
         if (cachedResult != null) {
             return cachedResult;
         }
-
-        //        System.out.println("Loading " + symbol);
 
         List<BalanceSheet> balanceSheet = readFinancialFile(symbol, "balance-sheet.json", BalanceSheet.class);
         List<IncomeStatement> incomeStatement = readFinancialFile(symbol, "income-statement.json", IncomeStatement.class);
@@ -689,6 +699,10 @@ public class DataLoader {
     }
 
     public static List<HistoricalPriceElement> readHistoricalPrice(String symbol, int detail, LocalDate endDate) {
+        return readHistoricalPrice(symbol, detail, endDate, 100);
+    }
+
+    public static List<HistoricalPriceElement> readHistoricalPrice(String symbol, int detail, LocalDate endDate, int percent) {
         if (endDate != null) {
             List<HistoricalPriceElement> pricesRaw = readHistoricalPriceNoCache(symbol);
             List<HistoricalPriceElement> result = new ArrayList<>(detail);
@@ -700,6 +714,10 @@ public class DataLoader {
                 prices = pricesRaw.subList(index, pricesRaw.size());
             } else {
                 prices = pricesRaw;
+            }
+
+            if (percent < 100 && percent > 0) {
+                prices = prices.subList(0, (int) (prices.size() * (percent / 100.0)));
             }
 
             int step = prices.size() / detail;
@@ -714,18 +732,27 @@ public class DataLoader {
 
             return result;
         } else {
-            return readHistoricalPrice(symbol, detail);
+            return readHistoricalPrice(symbol, detail, percent);
         }
     }
 
     public static List<HistoricalPriceElement> readHistoricalPrice(String symbol, int detail) {
-        List<HistoricalPriceElement> cachedResult = priceHistoryCache.getIfPresent(symbol + "_" + detail);
+        return readHistoricalPrice(symbol, detail, 100);
+    }
+
+    public static List<HistoricalPriceElement> readHistoricalPrice(String symbol, int detail, int percent) {
+        List<HistoricalPriceElement> cachedResult = priceHistoryCache.getIfPresent(symbol + "_" + detail + "_" + percent);
         if (cachedResult != null) {
             return cachedResult;
         }
 
         List<HistoricalPriceElement> prices = readHistoricalPriceNoCache(symbol);
         List<HistoricalPriceElement> result = new ArrayList<>(detail);
+
+        if (percent < 100 && percent > 0) {
+            prices = prices.subList(0, (int) (prices.size() * (percent / 100.0)));
+        }
+
         int step = prices.size() / detail;
 
         if (step < 1) {
@@ -1103,11 +1130,23 @@ public class DataLoader {
             fromCurrency = "GBP";
         }
         String fileName = fromCurrency + "_" + date.getYear() + ".json";
+
+        if (Boolean.TRUE.equals(knownMissingFxFiles.getIfPresent(fileName))) {
+            return Optional.empty();
+        }
+
         try {
             if (fxCache.getIfPresent(fileName) != null) {
                 return Optional.of(fxCache.getIfPresent(fileName));
             } else {
-                FxRatesResponse result = objectMapper.readValue(new File(FX_BASE_FOLDER + "/" + fileName), FxRatesResponse.class);
+
+                File fxFile = new File(FX_BASE_FOLDER + "/" + fileName);
+                if (fxFile.exists() == false) {
+                    knownMissingFxFiles.put(fileName, true);
+                    return Optional.empty();
+                }
+
+                FxRatesResponse result = objectMapper.readValue(fxFile, FxRatesResponse.class);
 
                 if (result.rates == null) {
                     System.out.println("[Error] " + new File(FX_BASE_FOLDER + "/" + fileName).getAbsolutePath() + " rates is null");
@@ -1142,15 +1181,22 @@ public class DataLoader {
             return Optional.of(value);
         }
 
+        String conversionCacheKey = date.toString() + "_" + fromCurrency + "->" + toCurrency;
+        Double cacheConversion = fxConversionOnDateCache.getIfPresent(conversionCacheKey);
+
+        if (cacheConversion != null) {
+            return Optional.of(cacheConversion * value);
+        }
+
         var oneYearRate = loadFxFile(fromCurrency, date);
         if (oneYearRate.isPresent()) {
-            var simpleConversion = findClosesConversionRate(value, toCurrency, date, oneYearRate.get().rates);
+            var simpleConversion = findClosesConversionRate(value, toCurrency, date, oneYearRate.get().rates, conversionCacheKey);
             if (simpleConversion.isPresent()) {
                 return simpleConversion;
             }
         }
         // sometimes there are no conversion rates in the entire rate, try finding the closes one on the surrounding 10 years
-        Map<String, Map<String, Double>> rates = new LinkedHashMap<>();
+        Map<LocalDate, Map<String, Double>> rates = new LinkedHashMap<>();
         for (int i = 10; i >= -10; --i) {
             LocalDate newDate = date.plusYears(i);
             Optional<FxRatesResponse> ratesResponse = loadFxFile(fromCurrency, newDate);
@@ -1158,13 +1204,14 @@ public class DataLoader {
                 rates.putAll(ratesResponse.get().rates);
             }
         }
-        return findClosesConversionRate(value, toCurrency, date, rates);
+        return findClosesConversionRate(value, toCurrency, date, rates, conversionCacheKey);
     }
 
-    public static Optional<Double> findClosesConversionRate(double value, String toCurrency, LocalDate date, Map<String, Map<String, Double>> rates) {
+    public static Optional<Double> findClosesConversionRate(double value, String toCurrency, LocalDate date, Map<LocalDate, Map<String, Double>> rates, String conversionCacheKey) {
         if (rates.size() > 0) {
             Double conversionValue = getConversionValue(toCurrency, date, rates);
             if (conversionValue != null) {
+                fxConversionOnDateCache.put(conversionCacheKey, conversionValue);
                 return Optional.of(value * conversionValue);
             } else {
                 //LOGGER.warn("No currency conversion for " + toCurrency + " at date " + date);
@@ -1176,7 +1223,7 @@ public class DataLoader {
         }
     }
 
-    private static Double getConversionValue(String toCurrency, LocalDate date, Map<String, Map<String, Double>> rates) {
+    private static Double getConversionValue(String toCurrency, LocalDate date, Map<LocalDate, Map<String, Double>> rates) {
         Map<String, Double> conversions = getConversionValueAtDate(date, rates, toCurrency);
         if (conversions == null) {
             return null;
@@ -1185,15 +1232,15 @@ public class DataLoader {
         return conversionValue;
     }
 
-    private static Map<String, Double> getConversionValueAtDate(LocalDate date, Map<String, Map<String, Double>> rates, String toCurrency) {
-        Map<String, Double> result = rates.get(date.toString());
+    private static Map<String, Double> getConversionValueAtDate(LocalDate date, Map<LocalDate, Map<String, Double>> rates, String toCurrency) {
+        Map<String, Double> result = rates.get(date);
         if (result != null && result.containsKey(toCurrency)) {
             return result;
         }
         result = null;
         long minDays = Integer.MAX_VALUE;
         for (var entry : rates.entrySet()) {
-            LocalDate entryDate = LocalDate.parse(entry.getKey());
+            LocalDate entryDate = entry.getKey();
             if (entry.getValue().containsKey(toCurrency) && (result == null || Helpers.daysBetween(entryDate, date) < minDays)) {
                 result = entry.getValue();
                 minDays = Helpers.daysBetween(entryDate, date);

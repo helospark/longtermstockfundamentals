@@ -842,9 +842,18 @@ function createChart(urlPath, title, chartOptions) {
     
     valueSpan.innerText = (chartOptions.slider.default + " " + chartOptions.slider.parameterName);
     
+    if (true === chartOptions.slider.onReleaseTrigger) {
+      optionSlider.onchange = function() {
+        valueSpan.innerText = (this.value + " " + chartOptions.slider.parameterName);
+        doUpdateChart();
+      }
+    }
+    
     optionSlider.oninput = function() {
       valueSpan.innerText = (this.value + " " + chartOptions.slider.parameterName);
-      doUpdateChart();
+      if (true !== chartOptions.slider.onReleaseTrigger) {
+        doUpdateChart();
+      }
     }
     
     sliderDiv.appendChild(optionSlider);

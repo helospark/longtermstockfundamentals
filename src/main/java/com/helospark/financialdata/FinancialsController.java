@@ -52,6 +52,10 @@ import com.helospark.financialdata.service.RevenueProjector;
 import com.helospark.financialdata.service.RoicCalculator;
 import com.helospark.financialdata.service.StockBasedCompensationCalculator;
 import com.helospark.financialdata.service.TrailingPegCalculator;
+import com.helospark.financialdata.service.VolatiltiyCalculator;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 @RestController
 @RequestMapping("/{stock}/financials")
@@ -766,8 +770,11 @@ public class FinancialsController {
     }
 
     @GetMapping("/detailed_price")
-    public List<SimpleDataElement> getDetailedPrice(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
-        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate);
+    public List<SimpleDataElement> getDetailedPrice(@PathVariable("stock") String stock,
+            @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate,
+            @RequestParam(name = "percent", required = false, defaultValue = "100") @Min(1) @Max(100) int pricePercent) {
+        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate, pricePercent);
         CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
 
         if (company.financials.size() > 0 && company.latestPriceDate.compareTo(prices.get(0).getDate()) > 0) {
@@ -1292,6 +1299,67 @@ public class FinancialsController {
         if (company.financials.size() > 0 && company.latestPriceDate.compareTo(company.financials.get(0).getDate()) > 0) {
             result.add(0, new SimpleDataElement(company.latestPriceDate.toString(), AltmanZCalculator.calculateAltmanZScore(company.financials.get(0), company.latestPrice)));
         }
+        return result;
+    }
+
+    @GetMapping("/runrate")
+    public List<SimpleDataElement> getRunRate(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return calculateRunRate(stock, endDate, financial -> financial.balanceSheet.cashAndCashEquivalents + financial.balanceSheet.shortTermInvestments - financial.balanceSheet.shortTermDebt);
+    }
+
+    @GetMapping("/runrate_conservative")
+    public List<SimpleDataElement> getRunRateConservative(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return calculateRunRate(stock, endDate, financial -> financial.balanceSheet.cashAndCashEquivalents + financial.balanceSheet.shortTermInvestments - financial.balanceSheet.totalCurrentLiabilities);
+    }
+
+    @GetMapping("/runrate_optimistic")
+    public List<SimpleDataElement> getRunRateOptimistic(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return calculateRunRate(stock, endDate, financial -> {
+            double extendedLiquidity = 0.3 * (financial.price * financial.incomeStatementTtm.weightedAverageShsOut);
+            long result = (long) (financial.balanceSheet.cashAndCashEquivalents + financial.balanceSheet.shortTermInvestments - financial.balanceSheet.shortTermDebt + extendedLiquidity);
+            return result;
+        });
+    }
+
+    @GetMapping("/volatility")
+    public List<SimpleDataElement> getVolatility(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "days", required = false, defaultValue = "200") int days,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate);
+
+        return VolatiltiyCalculator.calculateVolatility(prices, days);
+    }
+
+    @GetMapping("/volatility_downside")
+    public List<SimpleDataElement> getVolatilityDownside(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "days", required = false, defaultValue = "200") int days,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate);
+
+        return VolatiltiyCalculator.calculateDownsideDeviation(prices, days);
+    }
+
+    public List<SimpleDataElement> calculateRunRate(String stock, LocalDate endDate, Function<FinancialsTtm, Long> liqudityFunc) {
+        CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
+
+        List<SimpleDataElement> result = new ArrayList<>();
+
+        for (int i = 0; i < company.financials.size(); ++i) {
+            var financial = company.financials.get(i);
+
+            double fcf = financial.cashFlowTtm.freeCashFlow;
+            double liquidity = liqudityFunc.apply(financial);
+            double monthlyCashBurn = fcf / 12.0;
+
+            if (liquidity < 0) {
+                result.add(new SimpleDataElement(financial.date.toString(), 0.0));
+            } else if (fcf < 0) {
+                double runRate = (liquidity) / -monthlyCashBurn;
+                result.add(new SimpleDataElement(financial.date.toString(), runRate));
+            } else {
+                result.add(new SimpleDataElement(financial.date.toString(), null));
+            }
+
+        }
+
         return result;
     }
 
