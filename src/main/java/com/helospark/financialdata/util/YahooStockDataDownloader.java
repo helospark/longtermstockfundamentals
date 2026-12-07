@@ -46,7 +46,7 @@ import com.helospark.financialdata.service.Helpers;
 import com.helospark.financialdata.util.StockDataDownloader.DownloadDateData;
 
 public class YahooStockDataDownloader {
-    private static final boolean ENABLE_FILE_CACHE = true;
+    private static final boolean ENABLE_FILE_CACHE = false;
     private static final boolean ENABLE_DEBUG_LOG = false;
     static List<Pair> incomeStatementMapping = new ArrayList<>();
     static List<Pair> balanceSheetMapping = new ArrayList<>();
@@ -501,6 +501,9 @@ public class YahooStockDataDownloader {
         if (Math.abs(ChronoUnit.DAYS.between(priceReadStartDate, LocalDate.now())) < 1) {
             previousDate = currentDate.minus(1, ChronoUnit.DAYS);
         }
+        //        if (Math.abs(ChronoUnit.DAYS.between(currentDate, previousDate)) < 6 * 30) {
+        //            previousDate = currentDateTime.minusMonths(6).toInstant(ZoneOffset.ofHours(0));
+        //        }
 
         result = result.replace("{symbol}", symbol);
         result = result.replace("{endDate}", String.valueOf(currentDate.toEpochMilli() / 1000L));

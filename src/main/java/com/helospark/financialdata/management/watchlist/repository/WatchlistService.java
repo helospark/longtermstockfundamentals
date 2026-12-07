@@ -307,6 +307,10 @@ public class WatchlistService {
             String currency = request.symbol.startsWith("CASH.") ? request.symbol.replaceAll("CASH.", "") : readCurrencyFromFinancials(request);
             double changeValueUsd = DataLoader.convertFx(changeValue, currency, "USD", LocalDate.now(), false).orElse(changeValue);
 
+            if (currency.equals("GBp")) {
+                changeValueUsd /= 100.0;
+            }
+
             PortfolioTransaction transaction = new PortfolioTransaction();
             transaction.setUserEmail(email);
             transaction.setTransactionDateTime(LocalDateTime.now().toString());

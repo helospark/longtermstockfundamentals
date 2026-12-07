@@ -871,8 +871,8 @@ public class PortfolioController {
         result.grossMargin = portfolio.totalGrossMargin;
         result.netMargin = portfolio.totalNetMargin;
         result.investScore = portfolio.investmentScore;
-        result.pe = portfolio.totalPrice / portfolio.totalEarnings;
-        result.pfcf = portfolio.totalPrice / portfolio.totalFcf;
+        result.pe = portfolio.totalPriceExCash / portfolio.totalEarnings;
+        result.pfcf = portfolio.totalPriceExCash / portfolio.totalFcf;
 
         return result;
     }

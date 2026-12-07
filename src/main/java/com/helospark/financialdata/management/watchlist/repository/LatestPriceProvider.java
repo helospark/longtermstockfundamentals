@@ -174,12 +174,18 @@ public class LatestPriceProvider {
     }
 
     private Double provideFileBasedPrice(String ticker2) {
-        if (ticker2.contains("CASH.")) {
-            return 1.0;
-        }
-        List<HistoricalPriceElement> historicalPrice = DataLoader.readHistoricalFile(ticker2, "historical-price.json");
+        try {
+            if (ticker2.contains("CASH.")) {
+                return 1.0;
+            }
+            List<HistoricalPriceElement> historicalPrice = DataLoader.readHistoricalFile(ticker2, "historical-price.json");
 
-        return historicalPrice.get(0).close;
+            return historicalPrice.get(0).close;
+        } catch (Exception e) {
+            LOGGER.error("Unable to get price for " + ticker2);
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     static class DoubleCacheEntry {

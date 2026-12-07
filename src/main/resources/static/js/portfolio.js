@@ -97,8 +97,8 @@ createdCharts = new Map();
              $("#total-pfcf").text("*****");
            } else {
              $("#total").text("$" + parseInt(data.totalPrice, 10).toLocaleString());
-             $("#total-pe").text((data.totalPrice / data.totalEarnings).toFixed(2).toLocaleString());
-             $("#total-pfcf").text((data.totalPrice / data.totalFcf).toFixed(2).toLocaleString());
+             $("#total-pe").text((data.totalPriceExCash / data.totalEarnings).toFixed(2).toLocaleString());
+             $("#total-pfcf").text((data.totalPriceExCash / data.totalFcf).toFixed(2).toLocaleString());
            }
 
            $("#total-earnings").text("$" + parseInt(data.totalEarnings, 10).toLocaleString());

@@ -218,7 +218,25 @@ function createExtendedHistoryCharts() {
         "label": "M&A / OCF"
        }
      ]});
-              
-              
+     
+     
+    createChart("/historical-performance/stock-component", "Ownership breakdown", {
+      unit: '%',
+      label: 'Stocks',
+      stacked: true,
+      addStockPrefix: false,
+      suggestedMin: 0,
+      suggestedMax: 110,
+      suggestedMinOfMax: 110,
+      additionalCharts: [
+       {
+        "url": "/historical-performance/cash-component",
+        "label": "Cash"
+       },
+       {
+        "url": "/historical-performance/etf-component",
+        "label": "ETF"
+       },
+     ]});
   }
 }

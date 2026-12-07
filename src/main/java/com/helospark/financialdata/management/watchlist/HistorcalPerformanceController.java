@@ -274,6 +274,21 @@ public class HistorcalPerformanceController {
         return mapExtendedChartElement(request, a -> a.totalDebt);
     }
 
+    @GetMapping("/stock-component")
+    public List<SimpleDataElement> getIndividualStockComponent(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.individualStockValue / a.totalValue * 100.0);
+    }
+
+    @GetMapping("/cash-component")
+    public List<SimpleDataElement> getCashComponent(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.cashValue / a.totalValue * 100.0);
+    }
+
+    @GetMapping("/etf-component")
+    public List<SimpleDataElement> getEtfComponent(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.etfValue / a.totalValue * 100.0);
+    }
+
     public List<SimpleDataElement> mapExtendedChartElement(HttpServletRequest request, Function<ExtendedHistoricalChartElement, Double> mapper) {
         List<ExtendedHistoricalChartElement> extendedChart = internalCalculateExtendedChartDateCached(request);
 
@@ -351,13 +366,17 @@ public class HistorcalPerformanceController {
 
             double totalEPSNow = 0.0;
             double totalFCFNow = 0.0;
+            double total = 0.0;
 
             for (var holding : holdings) {
                 String stock = holding.ticket;
                 double owned = holding.count;
 
                 if (stock.startsWith("CASH.")) {
-                    cashUsd += DataLoader.convertFx(owned, stock.replaceAll("CASH.", ""), "USD", date, false).orElse(0.0);
+                    Double cashValue = DataLoader.convertFx(owned, stock.replaceAll("CASH.", ""), "USD", date, false).orElse(0.0);
+                    cashUsd += cashValue;
+                    currentExtendedElement.cashValue += cashValue;
+                    total += cashValue;
                     continue;
                 }
 
@@ -371,10 +390,9 @@ public class HistorcalPerformanceController {
 
                 Optional<AtGlanceData> atGlanceOpt = atGlanceProvider.loadAtGlanceDataClosestToDate(date).map(a -> a.get(stock));
 
-                if (index == -1 || atGlanceOpt.isEmpty()) {
+                if (index == -1) {
                     continue;
                 }
-                AtGlanceData atGlance = atGlanceOpt.get();
 
                 var financialTtm = data.financials.get(index);
                 double ownedValue = financialTtm.priceUsd * owned;
@@ -388,15 +406,25 @@ public class HistorcalPerformanceController {
                     }
 
                     ownedValue = priceInUsd * owned;
+
+                    System.out.println(stock + " " + (priceInUsd * owned));
                 }
 
-                double revenueGrowth = Double.isFinite(atGlance.revenueGrowth) ? atGlance.revenueGrowth : calculateGrowth(data, d -> (double) d.incomeStatementTtm.revenue, date);
+                double revenueGrowth = (atGlanceOpt.isPresent() && Double.isFinite(atGlanceOpt.get().revenueGrowth)) ? atGlanceOpt.get().revenueGrowth : calculateGrowth(data, d -> (double) d.incomeStatementTtm.revenue, date);
+
+                if (data.profile.isEtf) {
+                    currentExtendedElement.etfValue += ownedValue;
+
+                } else {
+                    currentExtendedElement.individualStockValue += ownedValue;
+                }
 
                 totalExCash += ownedValue;
+                total += ownedValue;
                 totalEarnings += DataLoader.convertFx(financialTtm.incomeStatementTtm.eps * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
                 totalFcf += DataLoader.convertFx(((double) financialTtm.cashFlowTtm.freeCashFlow / financialTtm.incomeStatementTtm.weightedAverageShsOut) * owned, data.profile.reportedCurrency, "USD", date, false).orElse(0.0);
-                totalShareChange += orZero(atGlance.shareCountGrowth2yr * ownedValue);
-                totalAltman += orZero(atGlance.altman * ownedValue);
+                totalShareChange += atGlanceOpt.isEmpty() ? 0.0 : orZero(atGlanceOpt.get().shareCountGrowth2yr * ownedValue);
+                totalAltman += atGlanceOpt.isEmpty() ? 0.0 : orZero(atGlanceOpt.get().altman * ownedValue);
                 totalRevenueGrowth += orZero(revenueGrowth * ownedValue);
                 if (indexYrsAgo != -1) {
                     var yrsAgoFinancial = data.financials.get(indexYrsAgo);
@@ -419,6 +447,7 @@ public class HistorcalPerformanceController {
             var entity = mergedEntities.get(historicalIndex);
             currentExtendedElement.pe = totalExCash / totalEarnings;
             currentExtendedElement.pfcf = totalExCash / totalFcf;
+            currentExtendedElement.totalValue = total;
 
             currentExtendedElement.shareChange = totalShareChange / totalExCash;
             currentExtendedElement.revenueGrowth = totalRevenueGrowth / totalExCash;
@@ -587,6 +616,7 @@ public class HistorcalPerformanceController {
     }
 
     static class ExtendedHistoricalChartElement implements DateAware {
+        public double totalValue;
         public double shareholderYield;
         public double fcfGrowth;
         public double epsGrowth;
@@ -635,6 +665,10 @@ public class HistorcalPerformanceController {
         public double altman;
         public double shareChange;
         public double revenueGrowth;
+
+        public double individualStockValue;
+        public double cashValue;
+        public double etfValue;
 
         public ExtendedHistoricalChartElement(LocalDate date) {
             this.date = date;
