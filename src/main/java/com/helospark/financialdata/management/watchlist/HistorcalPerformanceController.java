@@ -219,14 +219,39 @@ public class HistorcalPerformanceController {
         return mapExtendedChartElement(request, a -> a.buybackPerOCF);
     }
 
+    @GetMapping("/capex_per_ocf")
+    public List<SimpleDataElement> getCapexPerOcf2(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.capexPerOCF);
+    }
+
     @GetMapping("/debt_repayment_per_ocf")
     public List<SimpleDataElement> getDebtRepaymentPerOcf(HttpServletRequest request, HttpServletResponse response) {
         return mapExtendedChartElement(request, a -> a.debtRepaymentPerOCF);
     }
 
-    @GetMapping("/capex_per_ocf")
+    @GetMapping("/dividend_per_fcf")
+    public List<SimpleDataElement> getDividendPerFcf(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.dividendPerFCF);
+    }
+
+    @GetMapping("/buyback_per_fcf")
+    public List<SimpleDataElement> getBuybackPerFcf(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.buybackPerFCF);
+    }
+
+    @GetMapping("/mna_per_fcf")
+    public List<SimpleDataElement> getMnaPerFcf(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.mnaPerFCF);
+    }
+
+    @GetMapping("/debt_repayment_per_fcf")
+    public List<SimpleDataElement> getDebtRepaymentPerFcf(HttpServletRequest request, HttpServletResponse response) {
+        return mapExtendedChartElement(request, a -> a.debtRepaymentPerFCF);
+    }
+
+    @GetMapping("/capex_per_fcf")
     public List<SimpleDataElement> getCapexPerOcf(HttpServletRequest request, HttpServletResponse response) {
-        return mapExtendedChartElement(request, a -> a.capexPerOCF);
+        return mapExtendedChartElement(request, a -> a.capexPerFCF);
     }
 
     @GetMapping("/mna_per_ocf")
@@ -482,6 +507,12 @@ public class HistorcalPerformanceController {
             currentExtendedElement.dividendPerOCF = getDividendPerOCF(entity);
             currentExtendedElement.buybackPerOCF = getBuybackPerOCF(entity);
             currentExtendedElement.debtRepaymentPerOCF = getDebtRepaymentPerOCF(entity);
+
+            currentExtendedElement.capexPerFCF = getCapexPerFCF(entity);
+            currentExtendedElement.mnaPerFCF = getMnAPerFCF(entity);
+            currentExtendedElement.dividendPerFCF = getDividendPerFCF(entity);
+            currentExtendedElement.buybackPerFCF = getBuybackPerFCF(entity);
+            currentExtendedElement.debtRepaymentPerFCF = getDebtRepaymentPerFCF(entity);
             // -- end of usage
 
             currentExtendedElement.dividends = entity.cashFlowTtm.dividendsPaid;
@@ -526,7 +557,27 @@ public class HistorcalPerformanceController {
     }
 
     public Double getDebtRepaymentPerOCF(FinancialsTtm financialsTtm) {
-        return toPercentNonNull((double) -financialsTtm.cashFlowTtm.debtRepayment / operatingCashFlowPlusRnd(financialsTtm));
+        return toPercentNonNull((double) financialsTtm.cashFlowTtm.debtRepayment / operatingCashFlowPlusRnd(financialsTtm));
+    }
+
+    public Double getCapexPerFCF(FinancialsTtm financialsTtm) {
+        return toPercentNonNull((double) -financialsTtm.cashFlowTtm.capitalExpenditure / financialsTtm.cashFlowTtm.freeCashFlow);
+    }
+
+    public Double getMnAPerFCF(FinancialsTtm financialsTtm) {
+        return toPercentNonNull((double) -financialsTtm.cashFlowTtm.acquisitionsNet / financialsTtm.cashFlowTtm.freeCashFlow);
+    }
+
+    public Double getDividendPerFCF(FinancialsTtm financialsTtm) {
+        return toPercentNonNull((double) -financialsTtm.cashFlowTtm.dividendsPaid / financialsTtm.cashFlowTtm.freeCashFlow);
+    }
+
+    public Double getBuybackPerFCF(FinancialsTtm financialsTtm) {
+        return toPercentNonNull(((double) -financialsTtm.cashFlowTtm.commonStockRepurchased) / financialsTtm.cashFlowTtm.freeCashFlow);
+    }
+
+    public Double getDebtRepaymentPerFCF(FinancialsTtm financialsTtm) {
+        return toPercentNonNull((double) financialsTtm.cashFlowTtm.debtRepayment / financialsTtm.cashFlowTtm.freeCashFlow);
     }
 
     public long operatingCashFlowPlusRnd(FinancialsTtm financialsTtm) {
@@ -631,6 +682,12 @@ public class HistorcalPerformanceController {
         public Double mnaPerOCF;
         public Double rndPerOCF;
         public Double capexPerOCF;
+
+        public Double debtRepaymentPerFCF;
+        public Double buybackPerFCF;
+        public Double dividendPerFCF;
+        public Double mnaPerFCF;
+        public Double capexPerFCF;
 
         public double stockBasedCompensationPerRevenue;
 

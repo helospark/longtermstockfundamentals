@@ -816,21 +816,25 @@ createChartInternal("/financials/rnd_per_ocf", "Usage of operating cash flow", {
  
  
 
-createChartInternal("/financials/dividend_per_fcf", "Usage of FCF", {
+createChartInternal("/financials/mna_per_fcf", "Usage of FCF", {
   unit: '%',
-  label: 'dividend / FCF',
+  label: 'M&A / FCF',
   tooltip: 'Capital allocatino percentage of FCF, when the total < 100% extra cash remains, otherwise extra cash used during that quarter. When denomitor is negative data point is omitted.',
   stacked: true,
   suggestedMin: 0,
   suggestedMax: 250,
   suggestedMinOfMax: 150,
-  colorCodeIndices: [1, 2, 3, 5],
+  colorCodeIndices: [5, 1, 2, 3, 4],
   guidanceHorizontalLine: {
     yValue: 100,
     lineWidth: 1,
     color: 'red'
   },
   additionalCharts: [
+   {
+    "url": "/financials/dividend_per_fcf",
+    "label": "Dividend / FCF"
+   },
    {
     "url": "/financials/buyback_per_fcf",
     "label": "Buyback / FCF"
@@ -840,8 +844,8 @@ createChartInternal("/financials/dividend_per_fcf", "Usage of FCF", {
     "label": "Debt repayment / FCF"
    },
    {
-    "url": "/financials/mna_per_fcf",
-    "label": "M&A / FCF"
+    "url": "/financials/capex_per_fcf",
+    "label": "CAPEX / FCF"
    }
  ]});
  

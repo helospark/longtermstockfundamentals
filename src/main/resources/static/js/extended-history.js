@@ -218,6 +218,40 @@ function createExtendedHistoryCharts() {
         "label": "M&A / OCF"
        }
      ]});
+
+    createChart("/historical-performance/mna_per_fcf", "Usage of FCF", {
+      unit: '%',
+      label: 'M&A / FCF',
+      tooltip: 'Usage of FCF, when the total < 100% extra cash remains, otherwise extra cash used during that quarter',
+      stacked: true,
+      addStockPrefix: false,
+      suggestedMin: 0,
+      suggestedMax: 250,
+      suggestedMinOfMax: 150,
+      colorCodeIndices: [5, 1, 2, 3, 4],
+      guidanceHorizontalLine: {
+        yValue: 100,
+        lineWidth: 1,
+        color: 'red'
+      },
+      additionalCharts: [
+       {
+        "url": "/historical-performance/dividend_per_fcf",
+        "label": "Dividend / FCF"
+       },
+       {
+        "url": "/historical-performance/buyback_per_fcf",
+        "label": "Buyback / FCF"
+       },
+       {
+        "url": "/historical-performance/debt_repayment_per_fcf",
+        "label": "Debt repayment / FCF"
+       },
+       {
+        "url": "/historical-performance/capex_per_fcf",
+        "label": "CAPEX / FCF"
+       }
+     ]});
      
      
     createChart("/historical-performance/stock-component", "Ownership breakdown", {

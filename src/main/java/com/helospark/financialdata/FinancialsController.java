@@ -962,6 +962,12 @@ public class FinancialsController {
                 financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.debtRepayment / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)) * -1.0);
     }
 
+    @GetMapping("/capex_per_fcf")
+    public List<SimpleDataElement> getCapexPerFCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.capitalExpenditure / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)) * -1.0);
+    }
+
     // return breakdown stacked chart start
 
     @GetMapping("/net_income_breakdown_cagr")

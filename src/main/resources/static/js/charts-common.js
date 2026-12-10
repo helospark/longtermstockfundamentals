@@ -1226,7 +1226,6 @@ function createChart(urlPath, title, chartOptions) {
                           
   
                           
-                      console.log(localUri + " " + min + " " + max + " " + minValueToSet + " " + maxValueToSet);
                           if (minValueToSet >= maxValueToSet) {
                              minValueToSet = maxValueToSet + 1.0;
                           }

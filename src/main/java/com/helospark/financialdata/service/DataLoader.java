@@ -423,6 +423,14 @@ public class DataLoader {
                 }
             }
         }
+        if (symbol.equals("ADBE")) {
+            for (int i = 0; i < incomeStatement.size(); ++i) {
+                if (incomeStatement.get(i).date.equals(LocalDate.of(2026, 11, 27))) {
+                    incomeStatement.get(i).weightedAverageShsOutDil = 388_000_000L;
+                    incomeStatement.get(i).weightedAverageShsOut = 387_000_000L;
+                }
+            }
+        }
         if (symbol.equals("GXO")) {
             for (int i = 0; i < incomeStatement.size(); ++i) {
                 if (incomeStatement.get(i).date.equals(LocalDate.of(2024, 12, 31)) && incomeStatement.get(i).revenue < 5050000L) {

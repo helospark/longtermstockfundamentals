@@ -52,6 +52,9 @@ public class FinancialDataMerger {
             if (index == -1) {
                 continue;
             }
+            if (company.profile.isEtf) {
+                continue;
+            }
 
             double weight = holding.count / company.financials.get(index).incomeStatementTtm.weightedAverageShsOut;
 
