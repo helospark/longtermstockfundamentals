@@ -246,10 +246,6 @@ function createExtendedHistoryCharts() {
        {
         "url": "/historical-performance/debt_repayment_per_fcf",
         "label": "Debt repayment / FCF"
-       },
-       {
-        "url": "/historical-performance/capex_per_fcf",
-        "label": "CAPEX / FCF"
        }
      ]});
      

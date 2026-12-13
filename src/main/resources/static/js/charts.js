@@ -842,10 +842,6 @@ createChartInternal("/financials/mna_per_fcf", "Usage of FCF", {
    {
     "url": "/financials/debt_repayment_per_fcf",
     "label": "Debt repayment / FCF"
-   },
-   {
-    "url": "/financials/capex_per_fcf",
-    "label": "CAPEX / FCF"
    }
  ]});
  

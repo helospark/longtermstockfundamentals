@@ -281,14 +281,22 @@ public class WatchlistService {
     }
 
     public void saveToWatchlist(String email, AddToWatchlistRequest request, AccountType accountType) {
-        var elementToUpdate = new WatchlistElement();
+        var elementToUpdate = watchlistSegmentedRepository.readWatchlistByEmailAndStock(email, request.symbol).orElse(new WatchlistElement());
         double previouslyOwnedShares = watchlistSegmentedRepository.readWatchlistByEmailAndStock(email, request.symbol).map(a -> a.ownedShares).orElse(0.0);
         elementToUpdate.email = email;
-        elementToUpdate.notes = escapeSymbols(request.notes);
         elementToUpdate.symbol = request.symbol;
-        elementToUpdate.tags = escapeSymbols(stripTags(request.tags));
-        elementToUpdate.targetPrice = request.priceTarget;
         elementToUpdate.ownedShares = request.ownedShares;
+        if (request.notes != null) {
+            elementToUpdate.notes = escapeSymbols(request.notes);
+        }
+        if (request.tags != null) {
+            elementToUpdate.tags = escapeSymbols(stripTags(request.tags));
+        } else {
+            elementToUpdate.tags = new ArrayList<>();
+        }
+        if (request.priceTarget != null) {
+            elementToUpdate.targetPrice = request.priceTarget;
+        }
         if (request.calculatorParameters != null) {
             elementToUpdate.calculatorParameters = request.calculatorParameters;
         }
