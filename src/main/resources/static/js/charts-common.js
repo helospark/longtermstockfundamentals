@@ -195,6 +195,188 @@ function pointToLineDistance(px, py, x1, y1, x2, y2) {
     return Math.sqrt(dx * dx + dy * dy);
 }
 
+function calculateQuadraticRegression(data) {
+    const n = data.length;
+    if (n < 3) return null; // Need at least 3 points for quadratic regression
+    
+    // Calculate sums needed for quadratic regression: y = ax² + bx + c
+    let sumX = 0, sumY = 0, sumX2 = 0, sumX3 = 0, sumX4 = 0;
+    let sumXY = 0, sumX2Y = 0;
+    
+    for (let i = 0; i < n; i++) {
+        const x = data[i].x;
+        const y = data[i].y;
+        
+        if (typeof x !== 'number' || typeof y !== 'number' || isNaN(x) || isNaN(y)) {
+            continue;
+        }
+        
+        const x2 = x * x;
+        const x3 = x2 * x;
+        const x4 = x2 * x2;
+        
+        sumX += x;
+        sumY += y;
+        sumX2 += x2;
+        sumX3 += x3;
+        sumX4 += x4;
+        sumXY += x * y;
+        sumX2Y += x2 * y;
+    }
+    
+    // Solve the system of normal equations using matrix method
+    // [n    sumX    sumX2  ] [c] = [sumY   ]
+    // [sumX sumX2   sumX3  ] [b] = [sumXY  ]
+    // [sumX2 sumX3 sumX4  ] [a] = [sumX2Y ]
+    
+    const A = [
+        [n, sumX, sumX2],
+        [sumX, sumX2, sumX3],
+        [sumX2, sumX3, sumX4]
+    ];
+    
+    const B = [sumY, sumXY, sumX2Y];
+    
+    // Gaussian elimination to solve for a, b, c
+    const augmented = [
+        [A[0][0], A[0][1], A[0][2], B[0]],
+        [A[1][0], A[1][1], A[1][2], B[1]],
+        [A[2][0], A[2][1], A[2][2], B[2]]
+    ];
+    
+    // Forward elimination
+    for (let i = 0; i < 3; i++) {
+        // Find pivot
+        let maxRow = i;
+        for (let k = i + 1; k < 3; k++) {
+            if (Math.abs(augmented[k][i]) > Math.abs(augmented[maxRow][i])) {
+                maxRow = k;
+            }
+        }
+        
+        // Swap rows
+        [augmented[i], augmented[maxRow]] = [augmented[maxRow], augmented[i]];
+        
+        // Check for singular matrix
+        if (Math.abs(augmented[i][i]) < 1e-10) {
+            return null;
+        }
+        
+        // Eliminate below
+        for (let k = i + 1; k < 3; k++) {
+            const factor = augmented[k][i] / augmented[i][i];
+            for (let j = i; j < 4; j++) {
+                augmented[k][j] -= factor * augmented[i][j];
+            }
+        }
+    }
+    
+    // Back substitution
+    const coeffs = new Array(3);
+    for (let i = 2; i >= 0; i--) {
+        coeffs[i] = augmented[i][3];
+        for (let j = i + 1; j < 3; j++) {
+            coeffs[i] -= augmented[i][j] * coeffs[j];
+        }
+        coeffs[i] /= augmented[i][i];
+    }
+    
+    const c = coeffs[0];
+    const b = coeffs[1];
+    const a = coeffs[2];
+    
+    // Calculate R² (coefficient of determination)
+    let ssRes = 0; // Sum of squares of residuals
+    let ssTot = 0; // Total sum of squares
+    const meanY = sumY / n;
+    
+    for (let i = 0; i < n; i++) {
+        const x = data[i].x;
+        const y = data[i].y;
+        
+        if (typeof x !== 'number' || typeof y !== 'number' || isNaN(x) || isNaN(y)) {
+            continue;
+        }
+        
+        const yPred = a * x * x + b * x + c;
+        ssRes += (y - yPred) * (y - yPred);
+        ssTot += (y - meanY) * (y - meanY);
+    }
+    
+    const rSquared = ssTot === 0 ? 1 : 1 - (ssRes / ssTot);
+    
+    return { a, b, c, rSquared };
+}
+
+function drawQuadraticCurve(chart, opts, quadraticThreshold) {
+    const dataset = chart.data.datasets[0];
+    if (!dataset || !dataset.data || dataset.data.length < 3) {
+        return;
+    }
+    
+    // Calculate quadratic regression
+    const regression = calculateQuadraticRegression(dataset.data);
+    if (!regression) {
+        return;
+    }
+    
+    const { a, b, c, rSquared } = regression;
+    
+    const rSquaredThreshold = quadraticThreshold;
+    if (rSquared < rSquaredThreshold) {
+        return;
+    }
+    
+    const { ctx } = chart;
+    const { left, right, top, bottom } = chart.chartArea;
+    const { x: xScale, y: yScale } = chart.scales;
+    
+    // Get the data range for x values
+    const xValues = dataset.data.map(d => d.x).filter(v => typeof v === 'number' && !isNaN(v));
+    if (xValues.length === 0) return;
+    
+    const minX = Math.min(...xValues) * 0.25;
+    const maxX = Math.max(...xValues) * 4;
+    
+    // Convert to pixel coordinates
+    const startX = xScale.getPixelForValue(minX);
+    const endX = xScale.getPixelForValue(maxX);
+    
+    // Draw the quadratic curve
+    ctx.save();
+    ctx.beginPath();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(0, 0, 255, 0.8)';
+    ctx.setLineDash([5, 5]);
+    
+    // Draw curve using multiple line segments
+    const steps = 50;
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const xVal = minX + t * (maxX - minX);
+        const yVal = a * xVal * xVal + b * xVal + c;
+        
+        const pixelX = xScale.getPixelForValue(xVal);
+        const pixelY = yScale.getPixelForValue(yVal);
+        
+        if (i === 0) {
+            ctx.moveTo(pixelX, pixelY);
+        } else {
+            ctx.lineTo(pixelX, pixelY);
+        }
+    }
+    
+    ctx.stroke();
+    
+    // Draw R² label
+    ctx.font = '12px sans-serif';
+    ctx.fillStyle = 'rgba(0, 0, 255, 0.9)';
+    ctx.textAlign = 'left';
+    ctx.fillText(`R² = ${rSquared.toFixed(3)}`, left + 10, top + 20);
+    
+    ctx.restore();
+}
+
 function calculateAvg(labels, values, interval) {
   if (!labels.length || !values.length) return 0;
   
@@ -1371,10 +1553,12 @@ function createBubbleChart(url, title, chartOptions) {
     
     var chart = undefined;
     var addStockPrefix = chartOptions.addStockPrefix !== undefined ? chartOptions.addStockPrefix : true;
+    var enableQuadraticCurve = chartOptions.enableQuadraticCurve !== undefined ? chartOptions.enableQuadraticCurve : true;
+    var quadraticThreshold = chartOptions.quadraticThreshold !== undefined ? chartOptions.quadraticThreshold : 0.55;
     
     let urlToCall = (addStockPrefix ? '/' + stockToLoad : "") + url
 
-    if (endDate != null) {
+    if (typeof endDate !== "undefined" && endDate != null) {
       urlToCall += "?endDate=" + endDate;
     }
     
@@ -1431,6 +1615,9 @@ function createBubbleChart(url, title, chartOptions) {
         },
         afterDatasetsDraw: (chart, args, opts) => {
           verticalLineafterDatasetsDraw(chart, args, opts);
+          if (enableQuadraticCurve) {
+              drawQuadraticCurve(chart, opts, quadraticThreshold);
+          }
         },
         
         afterEvent(chart, args) {
@@ -1523,7 +1710,7 @@ function createBubbleChart(url, title, chartOptions) {
           
           const parameters = new URLSearchParams();
           parameters.set(chartOptions.slider.parameterName, this.value);
-          if (endDate != null) {
+          if (typeof endDate !== "undefined" && endDate != null) {
             parameters.set("endDate", endDate);
           }
           const queryString = parameters.toString();
