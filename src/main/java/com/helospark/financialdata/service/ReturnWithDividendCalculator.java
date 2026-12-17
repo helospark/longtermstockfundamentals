@@ -14,6 +14,8 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.helospark.financialdata.domain.CompanyFinancials;
 import com.helospark.financialdata.domain.FinancialsTtm;
+import com.helospark.financialdata.domain.HistoricalPriceElement;
+import com.helospark.financialdata.domain.SimpleDataElement;
 import com.helospark.financialdata.domain.SimpleDateDataElement;
 
 public class ReturnWithDividendCalculator {
@@ -51,6 +53,36 @@ public class ReturnWithDividendCalculator {
         return result;
     }
 
+    public static List<SimpleDataElement> gerPriceGrowthInternalDetailed(CompanyFinancials company, List<HistoricalPriceElement> prices) {
+        double shareCount = 1.0;
+
+        if (prices.size() <= 1 || company.financials.size() <= 1) {
+            return List.of();
+        }
+
+        int nextDividendIndex = Helpers.findIndexWithOrBeforeDateSafe(company.financials, prices.get(prices.size() - 1).date);
+        LocalDate nextDate = company.financials.get(nextDividendIndex).date;
+
+        List<SimpleDataElement> result = new ArrayList<>();
+        for (int i = prices.size() - 1; i >= 0; --i) {
+            double value = prices.get(i).close * shareCount;
+            result.add(new SimpleDataElement(prices.get(i).date.toString(), value));
+
+            if (prices.get(i).date.isAfter(nextDate) && nextDividendIndex >= 0) {
+                FinancialsTtm financialsTtm = company.financials.get(nextDividendIndex);
+                double dividendPaid = (double) -financialsTtm.cashFlow.dividendsPaid / financialsTtm.incomeStatement.weightedAverageShsOut;
+                double priceThen = financialsTtm.price;
+                shareCount += ((shareCount * dividendPaid) / priceThen);
+
+                nextDate = company.financials.get(nextDividendIndex).date;
+                nextDividendIndex -= 1;
+            }
+        }
+
+        Collections.reverse(result);
+        return result;
+    }
+
     public static Optional<Double> getCagrBetween(CompanyFinancials company, LocalDate startDate, LocalDate endDate) {
         List<SimpleDateDataElement> result = getPriceWithDividendsReinvested(company);
         int startIndex = Helpers.findIndexWithOrBeforeDate(result, startDate);
@@ -63,8 +95,20 @@ public class ReturnWithDividendCalculator {
         }
     }
 
-    public static Optional<Double> getTotalReturnBetween(CompanyFinancials company, LocalDate startDate, LocalDate endDate) {
-        Optional<Double> cagr = getCagrBetween(company, startDate, endDate);
+    public static Optional<Double> getCagrBetweenDetailed(CompanyFinancials company, List<HistoricalPriceElement> prices, LocalDate startDate, LocalDate endDate) {
+        List<SimpleDataElement> result = gerPriceGrowthInternalDetailed(company, prices);
+        int startIndex = Helpers.findIndexWithOrBeforeDate(result, startDate);
+        int endIndex = Helpers.findIndexWithOrBeforeDate(result, endDate);
+
+        if (startIndex != -1 && endIndex != -1) {
+            return GrowthCalculator.calculateAnnualGrowth(result.get(startIndex).value, LocalDate.parse(result.get(startIndex).date), result.get(endIndex).value, LocalDate.parse(result.get(endIndex).date));
+        } else {
+            return Optional.empty();
+        }
+    }
+
+    public static Optional<Double> getTotalReturnBetweenDetailed(CompanyFinancials company, List<HistoricalPriceElement> prices, LocalDate startDate, LocalDate endDate) {
+        Optional<Double> cagr = getCagrBetweenDetailed(company, prices, startDate, endDate);
         double daysDiff = Math.abs(ChronoUnit.DAYS.between(startDate, endDate) / 365.0);
 
         return cagr.map(c -> (Math.pow(1.0 + (c / 100.0), daysDiff) - 1.0) * 100.0);

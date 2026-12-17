@@ -769,6 +769,17 @@ public class FinancialsController {
         return result;
     }
 
+    @GetMapping("/detailed_price_with_dividends")
+    public List<SimpleDataElement> getDetailedPriceWithDividends(@PathVariable("stock") String stock,
+            @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate,
+            @RequestParam(name = "percent", required = false, defaultValue = "100") @Min(1) @Max(100) int pricePercent) {
+        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate, pricePercent);
+        CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
+
+        return ReturnWithDividendCalculator.gerPriceGrowthInternalDetailed(company, prices);
+    }
+
     @GetMapping("/detailed_price")
     public List<SimpleDataElement> getDetailedPrice(@PathVariable("stock") String stock,
             @RequestParam(name = "quarterly", required = false) boolean quarterly,
@@ -796,6 +807,14 @@ public class FinancialsController {
                 .map(a -> new SimpleDateDataElement(a.date, 100 - a.value))
                 .collect(Collectors.toList());
         return convertToSimpleDataElement(drawdownChart);
+    }
+
+    @GetMapping("/days-since-ath")
+    public List<SimpleDataElement> getDaysSinceAth(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate);
+
+        List<SimpleDateDataElement> daysSinceAthChart = DrawDownService.getDaysSinceLastAth(prices);
+        return convertToSimpleDataElement(daysSinceAthChart);
     }
 
     private List<SimpleDataElement> convertToSimpleDataElement(List<SimpleDateDataElement> drawdownChart) {
@@ -966,6 +985,65 @@ public class FinancialsController {
     public List<SimpleDataElement> getCapexPerFCF(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
                 financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.capitalExpenditure / positiveOrNan(financialsTtm.cashFlowTtm.freeCashFlow)) * -1.0);
+    }
+
+    // ----
+
+    @GetMapping("/capex_per_total")
+    public List<SimpleDataElement> getCapexPerTotal(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate, @RequestParam(name = "perFcf", defaultValue = "0") int usePerFcf) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> usePerFcf == 1 ? null : toPercentNonNull(financialsTtm.cashFlowTtm.capitalExpenditure / totalCapitalAllocation(financialsTtm, usePerFcf == 1)) * -1.0);
+    }
+
+    @GetMapping("/rnd_per_total")
+    public List<SimpleDataElement> getRndPerTotal(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate, @RequestParam(name = "perFcf", defaultValue = "0") int usePerFcf) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> usePerFcf == 1 ? null : toPercentNonNull(financialsTtm.incomeStatementTtm.researchAndDevelopmentExpenses / totalCapitalAllocation(financialsTtm, usePerFcf == 1)));
+    }
+
+    @GetMapping("/mna_per_total")
+    public List<SimpleDataElement> getMnAPerTotal(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate, @RequestParam(name = "perFcf", defaultValue = "0") int usePerFcf) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.acquisitionsNet / totalCapitalAllocation(financialsTtm, usePerFcf == 1)) * -1.0);
+    }
+
+    @GetMapping("/dividend_per_total")
+    public List<SimpleDataElement> getDividendPerTotal(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate, @RequestParam(name = "perFcf", defaultValue = "0") int usePerFcf) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate, financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.dividendsPaid / totalCapitalAllocation(financialsTtm, usePerFcf == 1)) * -1.0);
+    }
+
+    @GetMapping("/buyback_per_total")
+    public List<SimpleDataElement> getBuybackPerTotal(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate, @RequestParam(name = "perFcf", defaultValue = "0") int usePerFcf) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull((-financialsTtm.cashFlowTtm.commonStockRepurchased) / totalCapitalAllocation(financialsTtm, usePerFcf == 1)));
+    }
+
+    @GetMapping("/debt_repayment_per_total")
+    public List<SimpleDataElement> getDebtRepaymentPerTotal(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate, @RequestParam(name = "perFcf", defaultValue = "0") int usePerFcf) {
+        return getIncomeDataOnlyPositiveNonNull(stock, quarterly, endDate,
+                financialsTtm -> toPercentNonNull(financialsTtm.cashFlowTtm.debtRepayment / totalCapitalAllocation(financialsTtm, usePerFcf == 1)) * -1.0);
+    }
+
+    public double totalCapitalAllocation(FinancialsTtm financialsTtm, boolean usePerFcf) {
+        long perOcf = orZero(-financialsTtm.cashFlowTtm.acquisitionsNet) + orZero(-financialsTtm.cashFlowTtm.commonStockRepurchased) + orZero(-financialsTtm.cashFlowTtm.debtRepayment) + orZero(-financialsTtm.cashFlowTtm.dividendsPaid);
+        if (usePerFcf) {
+            return perOcf;
+        } else {
+            return perOcf + orZero(-financialsTtm.cashFlowTtm.capitalExpenditure) + orZero(financialsTtm.incomeStatementTtm.researchAndDevelopmentExpenses);
+        }
+    }
+
+    private long orZero(long l) {
+        if (l > 0) {
+            return l;
+        }
+        return 0;
     }
 
     // return breakdown stacked chart start

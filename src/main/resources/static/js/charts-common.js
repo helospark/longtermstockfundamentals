@@ -310,7 +310,7 @@ function calculateQuadraticRegression(data) {
 
 function drawQuadraticCurve(chart, opts, quadraticThreshold) {
     const dataset = chart.data.datasets[0];
-    if (!dataset || !dataset.data || dataset.data.length < 3) {
+    if (!dataset || !dataset.data || dataset.data.length < 7) {
         return;
     }
     

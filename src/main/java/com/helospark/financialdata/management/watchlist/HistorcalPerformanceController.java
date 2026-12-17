@@ -314,6 +314,10 @@ public class HistorcalPerformanceController {
         return mapExtendedChartElement(request, a -> a.etfValue / a.totalValue * 100.0);
     }
 
+    public void clearCache() {
+        extendedDataCache.invalidateAll();
+    }
+
     public List<SimpleDataElement> mapExtendedChartElement(HttpServletRequest request, Function<ExtendedHistoricalChartElement, Double> mapper) {
         List<ExtendedHistoricalChartElement> extendedChart = internalCalculateExtendedChartDateCached(request);
 

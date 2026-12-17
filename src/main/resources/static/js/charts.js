@@ -782,6 +782,8 @@ createChartInternal("/financials/rnd_per_ocf", "Usage of operating cash flow", {
   unit: '%',
   label: 'R&D / OCF',
   tooltip: 'Capital allocatino percentage of (operating cash flow + R&D), when the total < 100% extra cash remains, otherwise extra cash used during that quarter. When denomitor is negative data point is omitted.',
+ // stackedBar: true,
+ // type: "bar",
   stacked: true,
   suggestedMin: 0,
   suggestedMax: 250,
@@ -820,6 +822,8 @@ createChartInternal("/financials/mna_per_fcf", "Usage of FCF", {
   unit: '%',
   label: 'M&A / FCF',
   tooltip: 'Capital allocatino percentage of FCF, when the total < 100% extra cash remains, otherwise extra cash used during that quarter. When denomitor is negative data point is omitted.',
+ // stackedBar: true,
+ // type: "bar",
   stacked: true,
   suggestedMin: 0,
   suggestedMax: 250,
@@ -844,7 +848,49 @@ createChartInternal("/financials/mna_per_fcf", "Usage of FCF", {
     "label": "Debt repayment / FCF"
    }
  ]});
- 
+
+
+
+createChartInternal("/financials/rnd_per_total", "Usage breakdown percent", {
+  unit: '%',
+  label: 'R&D percent',
+  tooltip: 'Capital allocation percentage.',
+ // stackedBar: true,
+ // type: "bar",
+  stacked: true,
+  suggestedMin: 0,
+  suggestedMax: 110,
+  suggestedMinOfMax: 110,
+  slider: {
+    id: "perFcf",
+    parameterName: "perFcf",
+    min: 0,
+    max: 1,
+    default: 0
+  },
+  additionalCharts: [
+   {
+    "url": "/financials/dividend_per_total",
+    "label": "Dividend percent"
+   },
+   {
+    "url": "/financials/buyback_per_total",
+    "label": "Buyback percent"
+   },
+   {
+    "url": "/financials/debt_repayment_per_total",
+    "label": "Debt repayment percent"
+   },
+   {
+    "url": "/financials/capex_per_total",
+    "label": "CAPEX percent"
+   },
+   {
+    "url": "/financials/mna_per_total",
+    "label": "M&A percent"
+   }
+ ]});
+  
 
 
 createSeparatorInternal("Growth")
@@ -964,6 +1010,7 @@ createChartInternal("/financials/price", "Price vs calculated fair value", {
   }
 ]});
 createChartInternal("/financials/drawdown", "Drawdown", {quarterlyEnabled: false, unit: '%', suggestedMin: 0, suggestedMax: 110, reverseAxis: true});
+createChartInternal("/financials/days-since-ath", "Days since ATH", {quarterlyEnabled: false, unit: 'days'});
 
 createChartInternal("/financials/volatility", "Volatility", {
   label: "Volatiltiy",
@@ -1246,9 +1293,16 @@ createBubbleChartInternal("/financials/book_vs_buyback_bubble", "Book ratio vs b
   enableTransactionHistory: false,
 });
 
+/*
+createChartInternal("/financials/detailed_price_with_dividends", "Stock price with dividends",{
+  quarterlyEnabled: false,
+  transactionHistoryDefaultState: true
+});*/
+
 createChartInternal("/financials/detailed_price", "Stock price",{
   quarterlyEnabled: false,
   transactionHistoryDefaultState: true,
+  label: "Price",
   slider: {
     id: "detailed_price_percent",
     parameterName: "percent",
@@ -1256,7 +1310,12 @@ createChartInternal("/financials/detailed_price", "Stock price",{
     max: 100,
     default: 100,
     onReleaseTrigger: true
-  }
+  },
+  additionalCharts: [
+   {
+    "url": "/financials/detailed_price_with_dividends",
+    "label": "With dividends reinvested"
+   }]
 });
 
 var currentlySavedCharts = getCurrentlySavedCustomizedCharts();

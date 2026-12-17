@@ -1,6 +1,7 @@
 package com.helospark.financialdata.service;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,6 +32,33 @@ public class DrawDownService {
             double drawDownPercent = (value / maxPrice) * 100.0;
 
             result.add(new SimpleDateDataElement(prices.get(i).date, drawDownPercent));
+        }
+
+        Collections.reverse(result);
+
+        return result;
+    }
+
+    public static List<SimpleDateDataElement> getDaysSinceLastAth(List<HistoricalPriceElement> prices) {
+        List<SimpleDateDataElement> result = new ArrayList<>();
+
+        HistoricalPriceElement oldestData = prices.get(prices.size() - 1);
+        double maxPrice = oldestData.close;
+        LocalDate lastAth = oldestData.date;
+
+        result.add(new SimpleDateDataElement(oldestData.date, 0.0));
+
+        for (int i = prices.size() - 2; i >= 0; --i) {
+            double value = prices.get(i).close;
+
+            if (value > maxPrice) {
+                maxPrice = value;
+                lastAth = prices.get(i).date;
+            }
+
+            double daysSinceAth = Math.abs(ChronoUnit.DAYS.between(lastAth, prices.get(i).date));
+
+            result.add(new SimpleDateDataElement(prices.get(i).date, daysSinceAth));
         }
 
         Collections.reverse(result);

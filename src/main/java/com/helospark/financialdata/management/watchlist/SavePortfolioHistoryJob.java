@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -40,7 +41,9 @@ public class SavePortfolioHistoryJob {
     @Autowired
     private UserRepository userRepository;
 
-    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.DAYS)
+    private HistorcalPerformanceController historcalPerformanceController;
+
+    @Scheduled(fixedDelay = 4, timeUnit = TimeUnit.HOURS)
     public void savePortfolioHistory() {
         LocalDate currentDate = LocalDate.now();
         Optional<JobLastRunData> result = jobLastRunRepository.readJobLastRanByName(JOB_NAME);
@@ -59,6 +62,7 @@ public class SavePortfolioHistoryJob {
         for (var user : users) {
             runJobForUser(user, currentDate);
         }
+        historcalPerformanceController.clearCache();
     }
 
     public void runJobForUser(User user, LocalDate currentDate) {
@@ -102,6 +106,11 @@ public class SavePortfolioHistoryJob {
 
     private boolean jobRanMoreThanAMonthAgo(LocalDate currentDate, LocalDate lastRanDate) {
         return ChronoUnit.MONTHS.between(lastRanDate, currentDate) >= 1;
+    }
+
+    @Autowired
+    public void setHistorcalPerformanceController(@Lazy HistorcalPerformanceController historcalPerformanceController) {
+        this.historcalPerformanceController = historcalPerformanceController;
     }
 
 }

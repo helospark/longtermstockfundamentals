@@ -28,6 +28,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.helospark.financialdata.domain.CompanyFinancials;
 import com.helospark.financialdata.domain.FinancialsTtm;
+import com.helospark.financialdata.domain.HistoricalPriceElement;
 import com.helospark.financialdata.management.inspire.InspirationProvider;
 import com.helospark.financialdata.management.screener.ScreenerController;
 import com.helospark.financialdata.management.user.LoginController;
@@ -210,8 +211,9 @@ public class ViewController {
         FinancialsTtm limitedFinancialsNewest = companyDateLimited.financials.get(0);
         CompanyFinancials company = DataLoader.readFinancials(stock);
         FinancialsTtm financialsNewest = company.financials.get(0);
-        double cagr = ReturnWithDividendCalculator.getCagrBetween(company, limitedFinancialsNewest.date, financialsNewest.date).orElse(0.0);
-        double totalReturn = ReturnWithDividendCalculator.getTotalReturnBetween(company, limitedFinancialsNewest.date, financialsNewest.date).orElse(0.0);
+        List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500);
+        double cagr = ReturnWithDividendCalculator.getCagrBetweenDetailed(company, prices, limitedFinancialsNewest.date, financialsNewest.date).orElse(0.0);
+        double totalReturn = ReturnWithDividendCalculator.getTotalReturnBetweenDetailed(company, prices, limitedFinancialsNewest.date, financialsNewest.date).orElse(0.0);
 
         String countryName = "unknown country";
         if (companyDateLimited.profile.country != null) {

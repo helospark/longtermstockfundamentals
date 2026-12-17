@@ -343,6 +343,17 @@ public class DataLoader {
                 }
             }
         }
+        if (symbol.equals("KSPI")) {
+            List<BalanceSheet> balanceSheetOriginal = readFinancialFile("KSPI.IL", "balance-sheet.json", BalanceSheet.class);
+            List<IncomeStatement> incomeStatementOriginal = readFinancialFile("KSPI.IL", "income-statement.json", IncomeStatement.class);
+            List<CashFlow> cashFlowOriginal = readFinancialFile("KSPI.IL", "cash-flow.json", CashFlow.class);
+            List<HistoricalPriceElement> historicalPriceOriginal = readHistoricalPriceNoCache("KSPI.IL");
+
+            balanceSheet = merge(balanceSheet, balanceSheetOriginal);
+            incomeStatement = merge(incomeStatement, incomeStatementOriginal);
+            cashFlow = merge(cashFlow, cashFlowOriginal);
+            historicalPrice = merge(historicalPrice, historicalPriceOriginal);
+        }
         if (symbol.equals("NICE")) {
             for (var element : incomeStatement) {
                 if (element.getDate().equals(LocalDate.of(2025, 9, 30))) {
@@ -706,6 +717,24 @@ public class DataLoader {
         return result;
     }
 
+    private static <T extends DateAware> List<T> merge(List<T> newData, List<T> oldData) {
+        if (newData.isEmpty() || oldData.isEmpty()) {
+            return newData;
+        }
+
+        List<T> result = new ArrayList<T>();
+        result.addAll(newData);
+
+        LocalDate oldestDataInNewSource = newData.get(newData.size() - 1).getDate();
+
+        for (int i = 0; i < oldData.size(); ++i) {
+            if (oldData.get(i).getDate().isBefore(oldestDataInNewSource)) {
+                result.add(oldData.get(i));
+            }
+        }
+        return result;
+    }
+
     public static List<HistoricalPriceElement> readHistoricalPrice(String symbol, int detail, LocalDate endDate) {
         return readHistoricalPrice(symbol, detail, endDate, 100);
     }
@@ -777,7 +806,13 @@ public class DataLoader {
     }
 
     public static List<HistoricalPriceElement> readHistoricalPriceNoCache(String symbol) {
-        return readHistoricalFile(symbol, "historical-price.json");
+        List<HistoricalPriceElement> result = readHistoricalFile(symbol, "historical-price.json");
+
+        if (symbol.equals("KSPI")) {
+            List<HistoricalPriceElement> oldPrice = readHistoricalFile("KSPI.IL", "historical-price.json");
+            result = merge(result, oldPrice);
+        }
+        return result;
     }
 
     public static boolean isLikelyMillionxShareCountReported(Profile profile, FinancialsTtm elemen, double mktCap) {
