@@ -292,6 +292,39 @@ public class RatioCalculator {
         return sum / count;
     }
 
+    public static Double calculateTotalPayoutRatioOperatingCashFlow(FinancialsTtm data) {
+        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased
+                - data.cashFlowTtm.commonStockIssued);
+        double dividendPayed = -data.cashFlowTtm.dividendsPaid;
+
+        double totalPayed = dividendPayed + netStockRepurchased;
+        double operatingCashFlow = data.cashFlowTtm.operatingCashFlow;
+        double result = totalPayed / operatingCashFlow;
+
+        if (!Double.isFinite(result)) {
+            return 0.0;
+        }
+        return result;
+    }
+
+    public static double calculateTotalPayoutRatioAvgOperatingCashFlow(List<FinancialsTtm> financials, int years) {
+        double sum = 0.0;
+
+        int startIndex = 0;
+        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
+        if (endIndex < 0) {
+            endIndex = financials.size();
+        }
+
+        int count = 0;
+        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+            sum += calculateTotalPayoutRatioOperatingCashFlow(financials.get(i));
+            ++count;
+        }
+
+        return sum / count;
+    }
+
     public static double calculateAccrualRatio(FinancialsTtm financialsTtm) {
         return ((double) financialsTtm.incomeStatementTtm.netIncome - financialsTtm.cashFlowTtm.freeCashFlow) / (financialsTtm.balanceSheet.totalAssets);
     }

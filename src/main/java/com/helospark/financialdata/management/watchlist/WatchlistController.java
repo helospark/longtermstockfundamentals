@@ -110,7 +110,7 @@ public class WatchlistController {
             throw new WatchlistBadRequestException("Cannot own less than 0 shares");
         }
         if (request.calculatorParameters != null && request.calculatorParameters.type != null
-                && !(request.calculatorParameters.type.equals("eps") || request.calculatorParameters.type.equals("fcf") || request.calculatorParameters.type.equals("adjusted_fcf"))) {
+                && !(request.calculatorParameters.type.equals("eps") || request.calculatorParameters.type.equals("fcf") || request.calculatorParameters.type.equals("adjusted_fcf") || request.calculatorParameters.type.equals("operating_cashflow"))) {
             throw new WatchlistBadRequestException("Invalid calculator type");
         }
 

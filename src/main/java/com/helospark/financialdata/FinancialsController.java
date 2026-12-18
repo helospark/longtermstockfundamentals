@@ -255,6 +255,32 @@ public class FinancialsController {
         return getIncomeData(stock, quarterly, endDate, financialsTtm -> toPercent(RatioCalculator.calculateTotalPayoutRatioAdjustedFcf(financialsTtm)));
     }
 
+    @GetMapping("/total_payout_ratio_per_opcashflow")
+    public List<SimpleDataElement> getTotalPayoutRatioPerOpCashflow(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeData(stock, quarterly, endDate, financialsTtm -> toPercent(RatioCalculator.calculateTotalPayoutRatioOperatingCashFlow(financialsTtm)));
+    }
+
+    @GetMapping("/pocf")
+    public List<SimpleDataElement> getPocf(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
+        List<SimpleDataElement> result = getIncomeData(company, quarterly,
+                financialsTtm -> (double) financialsTtm.cashFlowTtm.operatingCashFlow / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
+        return result;
+    }
+
+    @GetMapping("/pocf_margin")
+    public List<SimpleDataElement> getPocfMargin(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeData(stock, quarterly, endDate, financialsTtm -> toPercent(
+                (double) financialsTtm.cashFlowTtm.operatingCashFlow / financialsTtm.incomeStatementTtm.revenue));
+    }
+
+    @GetMapping("/total_payout_ratio_pocf")
+    public List<SimpleDataElement> getTotalPayoutRatioPocf(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeData(stock, quarterly, endDate, financialsTtm -> toPercent(RatioCalculator.calculateTotalPayoutRatioOperatingCashFlow(financialsTtm)));
+    }
+
     @GetMapping("/pocf_ratio")
     public List<SimpleDataElement> getPOcfRatio(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getPriceIncomeData(stock, quarterly, endDate, (price, financialsTtm) -> price / ((double) financialsTtm.cashFlowTtm.operatingCashFlow / financialsTtm.incomeStatementTtm.weightedAverageShsOut));

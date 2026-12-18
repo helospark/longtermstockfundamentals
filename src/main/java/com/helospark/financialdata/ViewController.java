@@ -536,6 +536,11 @@ public class ViewController {
                                 .withMargin(company2 -> MarginCalculator.getAvgAdjustedFcfMargin(company2.financials, 0))
                                 .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgAdjustedFcf(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToAdjustedFcfPerShareRatio(latestPriceFinal, company2.financials.get(0)))
+                                .build(),
+                        "operating_cashflow", CalculatorFunctions.builder()
+                                .withMargin(company2 -> MarginCalculator.getAvgOperatingCashFlowMargin(company2.financials, 0))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgOperatingCashFlow(company2.financials, 2))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build());
 
                 if (company.financials.size() > 0) {
@@ -562,12 +567,17 @@ public class ViewController {
                     Double startMultiple = calculatorFunctions.get(type).multiple.apply(company);
                     Double endMultiple = endMultipleParam;
                     if (endMultiple == null) {
-                        endMultiple = 12.0;
-                        if (endGrowth > 12) {
-                            endMultiple = endGrowth;
-                        }
-                        if (endMultiple > 24) {
-                            endMultiple = 24.0;
+
+                        if (type.equals("operating_cashflow")) {
+                            endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company.financials.get(0))).orElse(12.0);
+                        } else {
+                            endMultiple = 12.0;
+                            if (endGrowth > 12) {
+                                endMultiple = endGrowth;
+                            }
+                            if (endMultiple > 24) {
+                                endMultiple = 24.0;
+                            }
                         }
                     }
                     Double endMargin = nonNullOf(endMarginParam, startMargin);
