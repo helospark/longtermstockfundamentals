@@ -110,7 +110,8 @@ public class WatchlistController {
             throw new WatchlistBadRequestException("Cannot own less than 0 shares");
         }
         if (request.calculatorParameters != null && request.calculatorParameters.type != null
-                && !(request.calculatorParameters.type.equals("eps") || request.calculatorParameters.type.equals("fcf") || request.calculatorParameters.type.equals("adjusted_fcf") || request.calculatorParameters.type.equals("operating_cashflow"))) {
+                && !(request.calculatorParameters.type.equals("eps") || request.calculatorParameters.type.equals("fcf") || request.calculatorParameters.type.equals("adjusted_fcf") || request.calculatorParameters.type.equals("operating_cashflow")
+                        || request.calculatorParameters.type.equals("residual_income"))) {
             throw new WatchlistBadRequestException("Invalid calculator type");
         }
 
@@ -157,6 +158,9 @@ public class WatchlistController {
             throw new WatchlistBadRequestException("Maximum of 10 element supported");
         }
         if (request.peRatios.size() > 11) {
+            throw new WatchlistBadRequestException("Maximum of 10 element supported");
+        }
+        if (request.bookValues != null && request.bookValues.size() > 11) {
             throw new WatchlistBadRequestException("Maximum of 10 element supported");
         }
         for (var element : request.dates) {

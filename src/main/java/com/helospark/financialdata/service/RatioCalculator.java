@@ -228,6 +228,24 @@ public class RatioCalculator {
         return sum / count;
     }
 
+    public static Double calculatePayoutRatioAvg(List<FinancialsTtm> financials, int years) {
+        double sum = 0.0;
+
+        int startIndex = 0;
+        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
+        if (endIndex < 0) {
+            endIndex = financials.size();
+        }
+
+        int count = 0;
+        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+            sum += calculatePayoutRatio(financials.get(i));
+            ++count;
+        }
+
+        return sum / count;
+    }
+
     public static Double calculateTotalPayoutRatioFcf(FinancialsTtm data) {
         double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased - data.cashFlowTtm.commonStockIssued);
         double dividendPayed = -data.cashFlowTtm.dividendsPaid;
@@ -335,6 +353,17 @@ public class RatioCalculator {
 
     public static double calculatePriceToAdjustedFcfPerShareRatio(double price, FinancialsTtm financialsTtm) {
         return price / ((double) (financialsTtm.cashFlowTtm.freeCashFlow - financialsTtm.cashFlowTtm.stockBasedCompensation) / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
+    }
+
+    public static double calculatePriceToBookRatio(double price, FinancialsTtm financialsTtm) {
+        double bookValuePerShare = (double) financialsTtm.balanceSheet.totalStockholdersEquity / financialsTtm.incomeStatementTtm.weightedAverageShsOut;
+        return price / bookValuePerShare;
+    }
+
+    public static double calculateResidualIncome(FinancialsTtm current, FinancialsTtm previous, double discountRate) {
+        double eps = (double) current.incomeStatementTtm.netIncome / current.incomeStatementTtm.weightedAverageShsOut;
+        double prevBookValuePerShare = (double) previous.balanceSheet.totalStockholdersEquity / previous.incomeStatementTtm.weightedAverageShsOut;
+        return eps - (prevBookValuePerShare * discountRate);
     }
 
 }

@@ -19,7 +19,9 @@
   revInputs = [];
   epsInputs = [];
   dEpsInputs = [];
+  bookValueInputs = [];
   dates = [];
+  bookValueChart = undefined;
   
   dateObj = new Date();
   dateObj.setFullYear(dateObj.getFullYear() + 1);
@@ -52,6 +54,13 @@
     liEpsElement = document.createElement("td");
     liEpsElement.appendChild(revInput);
     $("#table_revenue").append(liEpsElement);
+    
+    bookValueInput = document.createElement("input");
+    bookValueInput.className="yearInput";
+    bookValueInputs.push(bookValueInput);
+    liEpsElement = document.createElement("td");
+    liEpsElement.appendChild(bookValueInput);
+    $("#table_bookvalue").append(liEpsElement);
     
     
     
@@ -133,20 +142,24 @@
       var currentPrice = request.currentPrice;
       var startPayoutRatio = request.startPayoutRatio;
       var endPayoutRatio = request.endPayoutRatio;
+      var calculatorType = request.calculatorType || 'eps';
+      var bookValuePerShare = request.bookValuePerShare || 0;
       
       var years = request.years;
-  
+
       var epses = [];
       var revenues = [];
       var margins = [];
       var shareCounts = [];
       var totalPayouts = [];
       var peRatios = [];
+      var bookValues = [];
 
       if (!isNaN(revenue) && !isNaN(startGrowth) && !isNaN(endGrowth) && !isNaN(startMargin) && !isNaN(endMargin) && !isNaN(startShareChange) && !isNaN(discount) && !isNaN(endMultiple)) {
          var value = 0.0;
          var previousRevenue = revenue;
          var previousShareCount = shareCount;
+         var previousBookValuePerShare = bookValuePerShare;
          var epsSum = 0.0;
          for (i = 0; i < years; ++i) {
             currentGrowth = startGrowth - ((startGrowth - endGrowth) * i) / (years - 1);
@@ -159,10 +172,13 @@
             previousShareCount = previousShareCount * currentShareChange;
                         
             
-            netIncome = previousRevenue * currentMargin;
-            
+              netIncome = previousRevenue * currentMargin;
+             
             eps = (netIncome / shareCount) * payoutRatio;
             unalteredEps = (netIncome / previousShareCount);
+            
+            // Calculate book value per share for this year
+            var currentBookValuePerShare = previousBookValuePerShare + (unalteredEps * (1 - payoutRatio));
             
             epses.push({x: dates[i], y: unalteredEps});
             revenues.push({x: dates[i], y: previousRevenue});
@@ -170,29 +186,53 @@
             shareCounts.push({x: dates[i], y: previousShareCount});
             totalPayouts.push({x: dates[i], y: payoutRatio * 100.0});
             peRatios.push({x: dates[i], y: multiple});
+            bookValues.push({x: dates[i], y: currentBookValuePerShare});
             epsSum += (eps);
             
-            discountedEps = (eps / Math.pow(1.0 + discount, i + 1));
-            value += discountedEps;
+            var discountedEps;
+            if (calculatorType === 'residual_income') {
+              // Residual Income = EPS - (Previous Book Value * discount_rate)
+              var residualIncome = unalteredEps - (previousBookValuePerShare * discount);
+              var discountedRi = residualIncome / Math.pow(1.0 + discount, i + 1);
+              value += discountedRi;
+              discountedEps = discountedRi; // Use for display
+            } else {
+              discountedEps = (eps / Math.pow(1.0 + discount, i + 1));
+              value += discountedEps;
+            }
             
             
             if (!reverse) {
               $(revInputs[i]).val((previousRevenue / 1000000).toFixed(2));
               $(epsInputs[i]).val(eps.toFixed(2));
               $(dEpsInputs[i]).val(discountedEps.toFixed(2));
+              $(bookValueInputs[i]).val(currentBookValuePerShare.toFixed(2));
             }
+            
+            previousBookValuePerShare = currentBookValuePerShare;
          }
          }
          
          eps = (netIncome / previousShareCount);
-         value += ((eps * endMultiple) / Math.pow(1.0 + discount, years));
+         
+         if (calculatorType === 'residual_income') {
+           // Terminal value for residual income: assume ROE = cost of equity, so RI = 0
+           // Or use the endMultiple as P/B ratio
+           // Terminal value = BookValue * (endMultiple - 1) / (1 + discount)^years
+           var terminalBookValue = previousBookValuePerShare;
+           value += (terminalBookValue * (endMultiple - 1)) / Math.pow(1.0 + discount, years);
+           // Add current book value to the value
+           value += bookValuePerShare;
+         } else {
+           value += ((eps * endMultiple) / Math.pow(1.0 + discount, years));
+         }
          epsSum += eps * endMultiple;
          
          var marginOfSafety = (value / currentPrice - 1.0) * 100.0;
          var endPrice = (eps * endMultiple);
          var expectedGrowth = Math.pow(epsSum / currentPrice, (1.0 / years)) - 1.0;
          
-         return [value, marginOfSafety, endPrice, expectedGrowth, epses, revenues, margins, shareCounts, totalPayouts, peRatios];
+         return [value, marginOfSafety, endPrice, expectedGrowth, epses, revenues, margins, shareCounts, totalPayouts, peRatios, bookValues];
   }
   
   function reverseDcf(request, originalMarginOfSafety) {
@@ -209,6 +249,7 @@
     while (lowerBound < upperBound && i < 10) {
       currentBound = (upperBound + lowerBound) / 2.0;
       newRequest = {...request, discount: currentBound};
+      console.log("Forward DCF " + lowerBound + " " + upperBound);
       const [value, marginOfSafety] = forwardDcf(newRequest, true);
       
       if (marginOfSafety < 0) {
@@ -241,6 +282,8 @@
       request.startPayoutRatio = Number($("#startPayout").val()) / 100.0;
       request.endPayoutRatio = Number($("#endPayout").val()) / 100.0;
       request.currentPrice = Number($("#current-price").text());
+      request.calculatorType = document.getElementById("calculatorType").innerText;
+      request.bookValuePerShare = Number($("#current-book-value").text()) || 0;
       currentPriceInTradingCurrency = Number($("#current-price-in-trading-currency").text());
       exchangeRate = Number($("#reporting-currency-to-trading-currency-exchange-rate").text());
       currencySymbol = $("#trading-currency-symbol").text();
@@ -249,7 +292,7 @@
       request.years = years;
       
       
-      [value, marginOfSafety, endPrice, expectedGrowth, epses, revenues, margins, shareCounts, totalPayouts, peRatios] =  forwardDcf(request);
+      [value, marginOfSafety, endPrice, expectedGrowth, epses, revenues, margins, shareCounts, totalPayouts, peRatios, bookValues] =  forwardDcf(request);
       
       
       expectedGrowth = reverseDcf(request, marginOfSafety);
@@ -269,6 +312,7 @@
       calculatorExpectationHistory.margin  = updateListWithCurrentElement(marginChart, margins).map(point => point.y);
       calculatorExpectationHistory.shareCount  = updateListWithCurrentElement(shareCountChart, shareCounts).map(point => point.y);
       calculatorExpectationHistory.peRatios  = updateListWithCurrentElement(peChart, peRatios).map(point => point.y);
+      calculatorExpectationHistory.bookValues = (bookValues && bookValueChart !== undefined) ? updateListWithCurrentElement(bookValueChart, bookValues).map(point => point.y) : (bookValues ? bookValues.map(point => point.y) : []);
       calculatorExpectationHistory.type = document.getElementById("calculatorType").innerText;
       calculatorExpectationHistory.multiple = request.endMultiple;
       calculatorExpectationHistory.value = fairPrice;
@@ -287,6 +331,9 @@
       }
       if (shareCountChart !== undefined) {
         updateChart(shareCountChart, shareCounts);
+      }
+      if (bookValueChart !== undefined && bookValues) {
+        updateChart(bookValueChart, bookValues);
       }
       console.log("PAYOUT chart: " + totalPayoutChart);
       if (totalPayoutChart !== undefined) {
@@ -345,6 +392,9 @@
         updateChart(shareCountChart, createPairedObjects(data.dates, data.shareCount), connectToPrevious=false);
         if (data.peRatios) {
           updateChart(peChart, createPairedObjects(data.dates, data.peRatios), connectToPrevious=false);
+        }
+        if (data.bookValues && bookValueChart) {
+          updateChart(bookValueChart, createPairedObjects(data.dates, data.bookValues), connectToPrevious=false);
         }
    }
 
@@ -484,6 +534,17 @@
       zeroBasedChangeListener: updateCalculation,
       continousTooltipCagr: true,
     });
+  } else if (calculatorType === 'residual_income') {
+    chart = createChart("/financials/eps", "EPS", {
+      additionalLabelsAtEnd: dates,
+      lazyLoading: false,
+      label: "past",
+      quarterlyEnabled: false,
+      enableTransactionHistory: false,
+      runAfter: updateCalculation,
+      zeroBasedChangeListener: updateCalculation,
+      continousTooltipCagr: true,
+    });
   }
 
     revChart=createChart("/financials/revenue", "Revenue", {
@@ -541,8 +602,33 @@
           lazyLoading: false,
           continousTooltipCagr: true,
         });
+      } else if (calculatorType === 'residual_income') {
+        marginChart = createChart("/financials/net_margin", "Net margin", {
+          additionalLabelsAtEnd: dates,
+          label: "past",
+          runAfter: updateCalculation,
+          zeroBasedChangeListener: updateCalculation,
+          quarterlyEnabled: false,
+          enableTransactionHistory: false,
+          lazyLoading: false,
+          continousTooltipCagr: true,
+        });
       }
      
+     
+    // Book value per share chart for residual income model
+    if (calculatorType === 'residual_income') {
+      bookValueChart = createChart("/financials/book_value_per_share", "Book Value / share", {
+        additionalLabelsAtEnd: dates,
+        label: "past",
+        runAfter: updateCalculation,
+        zeroBasedChangeListener: updateCalculation,
+        quarterlyEnabled: false,
+        enableTransactionHistory: false,
+        lazyLoading: false,
+        continousTooltipCagr: true,
+      });
+    }
      
     shareCountChart = createChart("/financials/share_count", "Share count", {
          additionalLabelsAtEnd: dates,
@@ -608,6 +694,19 @@
             suggestedMin: -5,
             suggestedMax: 60
           });
+     } else if (calculatorType === 'residual_income') {
+          peChart = createChart("/financials/price_to_book_ratio", "Price to Book ratio", {
+            additionalLabelsAtEnd: dates,
+            label: "past",
+            runAfter: updateCalculation,
+            zeroBasedChangeListener: updateCalculation,
+            quarterlyEnabled: false,
+            enableTransactionHistory: false,
+            lazyLoading: false,
+            continousTooltipCagr: true,
+            suggestedMin: -5,
+            suggestedMax: 60
+          });
      }
 
 
@@ -654,6 +753,19 @@
           });
      } else if (calculatorType === 'operating_cashflow') {
           totalPayoutChart = createChart("/financials/total_payout_ratio_per_opcashflow", "Total payout ratio", {
+            additionalLabelsAtEnd: dates,
+            label: "past",
+            runAfter: updateCalculation,
+            zeroBasedChangeListener: updateCalculation,
+            quarterlyEnabled: false,
+            enableTransactionHistory: false,
+            lazyLoading: false,
+            continousTooltipCagr: true,
+            suggestedMin: -5,
+            suggestedMax: 150
+          });
+     } else if (calculatorType === 'residual_income') {
+          totalPayoutChart = createChart("/financials/total_payout_ratio", "Total payout ratio", {
             additionalLabelsAtEnd: dates,
             label: "past",
             runAfter: updateCalculation,

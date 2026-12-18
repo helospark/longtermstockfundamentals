@@ -384,6 +384,7 @@ public class WatchlistService {
         elementToUpdate.margin = request.margin;
         elementToUpdate.shareCount = request.shareCount;
         elementToUpdate.peRatios = request.peRatios;
+        elementToUpdate.bookValues = request.bookValues;
         elementToUpdate.type = request.type;
         elementToUpdate.value = request.value;
         elementToUpdate.multiple = request.multiple;

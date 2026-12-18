@@ -204,6 +204,19 @@ public class FinancialsController {
         return getPriceIncomeData(stock, quarterly, endDate, (price, financialsTtm) -> RatioCalculator.calculatePriceToOpCashflowRatio(price, financialsTtm));
     }
 
+    @GetMapping("/price_to_book_ratio")
+    public List<SimpleDataElement> getPriceToBookRatio(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getPriceIncomeData(stock, quarterly, endDate, (price, financialsTtm) -> RatioCalculator.calculatePriceToBookRatio(price, financialsTtm));
+    }
+
+    @GetMapping("/book_value_per_share")
+    public List<SimpleDataElement> getBookValuePerShare(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
+        List<SimpleDataElement> result = getIncomeData(company, quarterly,
+                financialsTtm -> (double) financialsTtm.balanceSheet.totalStockholdersEquity / financialsTtm.incomeStatementTtm.weightedAverageShsOut);
+        return result;
+    }
+
     @GetMapping("/pe_excl_rnd_ratio")
     public List<SimpleDataElement> getPeExcludingRndRatio(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getPriceIncomeData(stock, quarterly, endDate, (price, financialsTtm) -> {

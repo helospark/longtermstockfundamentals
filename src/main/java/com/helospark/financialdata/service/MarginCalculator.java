@@ -84,4 +84,30 @@ public class MarginCalculator {
         return sum / count;
     }
 
+    public static Double getAvgBookValuePerShare(List<FinancialsTtm> financials, int oldIndex) {
+        double sum = 0.0;
+        int count = 0;
+        for (int i = oldIndex; i < oldIndex + 4 && i < financials.size(); ++i) {
+            double bookValuePerShare = (double) financials.get(i).balanceSheet.totalStockholdersEquity / financials.get(i).incomeStatementTtm.weightedAverageShsOut;
+            sum += bookValuePerShare;
+            ++count;
+        }
+        return sum / count;
+    }
+
+    public static Double getAvgROE(List<FinancialsTtm> financials, int oldIndex) {
+        double sum = 0.0;
+        int count = 0;
+        for (int i = oldIndex; i < oldIndex + 4 && i < financials.size(); ++i) {
+            double netIncome = (double) financials.get(i).incomeStatementTtm.netIncome;
+            double bookValue = (double) financials.get(i).balanceSheet.totalStockholdersEquity;
+            if (bookValue != 0) {
+                double roe = netIncome / bookValue;
+                sum += roe;
+                ++count;
+            }
+        }
+        return count > 0 ? sum / count : 0.0;
+    }
+
 }

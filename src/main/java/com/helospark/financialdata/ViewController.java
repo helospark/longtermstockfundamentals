@@ -541,6 +541,11 @@ public class ViewController {
                                 .withMargin(company2 -> MarginCalculator.getAvgOperatingCashFlowMargin(company2.financials, 0))
                                 .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgOperatingCashFlow(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company2.financials.get(0)))
+                                .build(),
+                        "residual_income", CalculatorFunctions.builder()
+                                .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, 0))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculatePayoutRatioAvg(company2.financials, 2))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToBookRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build());
 
                 if (company.financials.size() > 0) {
@@ -570,6 +575,8 @@ public class ViewController {
 
                         if (type.equals("operating_cashflow")) {
                             endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company.financials.get(0))).orElse(12.0);
+                        } else if (type.equals("residual_income")) {
+                            endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToBookRatio(latestPriceFinal, company.financials.get(0))).orElse(1.5);
                         } else {
                             endMultiple = 12.0;
                             if (endGrowth > 12) {
@@ -587,17 +594,21 @@ public class ViewController {
                     if (startPayoutRatioResult == null) {
                         startPayoutRatioResult = calculatorFunctions.get(type).payoutRatio.apply(company) * 100.0;
 
-                        if (startPayoutRatioResult <= 80.0) {
-                            startPayoutRatioResult = 100.0;
-                        }
-                        if (startPayoutRatioResult >= 100.0) {
-                            startPayoutRatioResult = 100.0;
+                        if (!type.equals("residual_income")) {
+                            if (startPayoutRatioResult <= 80.0) {
+                                startPayoutRatioResult = 100.0;
+                            }
+                            if (startPayoutRatioResult >= 100.0) {
+                                startPayoutRatioResult = 100.0;
+                            }
                         }
                     }
                     double endPayoutRatioResult = nonNullOf(endPayoutRatio, startShareCountGrowth);
 
                     model.addAttribute("revenue", (double) company.financials.get(0).incomeStatementTtm.revenue / 1_000_000);
                     model.addAttribute("shareCount", company.financials.get(0).incomeStatementTtm.weightedAverageShsOut / 1000);
+                    double bookValuePerShare = (double) company.financials.get(0).balanceSheet.totalStockholdersEquity / company.financials.get(0).incomeStatementTtm.weightedAverageShsOut;
+                    model.addAttribute("bookValuePerShare", bookValuePerShare);
 
                     model.addAttribute("startGrowth", String.format("%.2f", startGrowth));
                     model.addAttribute("endGrowth", String.format("%.2f", endGrowth));
