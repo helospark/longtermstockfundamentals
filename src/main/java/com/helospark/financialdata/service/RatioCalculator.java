@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import com.helospark.financialdata.domain.CompanyFinancials;
 import com.helospark.financialdata.domain.FinancialsTtm;
 
 public class RatioCalculator {
@@ -341,6 +342,125 @@ public class RatioCalculator {
         }
 
         return sum / count;
+    }
+
+    public static Double calculateTotalPayoutRatioFcfe(FinancialsTtm data) {
+        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased
+                - data.cashFlowTtm.commonStockIssued);
+        double dividendPayed = -data.cashFlowTtm.dividendsPaid;
+
+        double totalPayed = dividendPayed + netStockRepurchased;
+        double fcfe = calculateFcfe(data);
+        double result = totalPayed / fcfe;
+
+        if (!Double.isFinite(result)) {
+            return 0.0;
+        }
+        return result;
+    }
+
+    public static Double calculateTotalPayoutRatioFcfe(CompanyFinancials company, int index) {
+        FinancialsTtm data = company.financials.get(index);
+        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased
+                - data.cashFlowTtm.commonStockIssued);
+        double dividendPayed = -data.cashFlowTtm.dividendsPaid;
+
+        double totalPayed = dividendPayed + netStockRepurchased;
+        double fcfe = calculateFcfe(company, index);
+        double result = totalPayed / fcfe;
+
+        if (!Double.isFinite(result)) {
+            return 0.0;
+        }
+        return result;
+    }
+
+    public static double calculateTotalPayoutRatioAvgFcfe(List<FinancialsTtm> financials, int years) {
+        double sum = 0.0;
+
+        int startIndex = 0;
+        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
+        if (endIndex < 0) {
+            endIndex = financials.size();
+        }
+
+        int count = 0;
+        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+            sum += calculateTotalPayoutRatioFcfe(financials.get(i));
+            ++count;
+        }
+
+        return sum / count;
+    }
+
+    public static double calculateTotalPayoutRatioAvgFcfe(CompanyFinancials company, int years) {
+        double sum = 0.0;
+
+        int startIndex = 0;
+        int endIndex = Helpers.findIndexWithOrBeforeDate(company.financials, LocalDate.now().minusYears(years));
+        if (endIndex < 0) {
+            endIndex = company.financials.size();
+        }
+
+        int count = 0;
+        for (int i = startIndex; i <= endIndex && i < company.financials.size(); ++i) {
+            sum += calculateTotalPayoutRatioFcfe(company, i);
+            ++count;
+        }
+
+        return sum / count;
+    }
+
+    public static double calculatePriceToFcfePerShareRatio(double price, FinancialsTtm financialsTtm) {
+        double fcfePerShare = calculateFcfe(financialsTtm) / financialsTtm.incomeStatementTtm.weightedAverageShsOut;
+        double result = price / fcfePerShare;
+        if (!Double.isFinite(result)) {
+            return Double.NaN;
+        }
+        return result;
+    }
+
+    public static double calculatePriceToFcfePerShareRatio(double price, CompanyFinancials company, int index) {
+        double fcfePerShare = calculateFcfe(company, index) / company.financials.get(index).incomeStatementTtm.weightedAverageShsOut;
+        double result = price / fcfePerShare;
+        if (!Double.isFinite(result)) {
+            return Double.NaN;
+        }
+        return result;
+    }
+
+    public static double calculateFcfe(FinancialsTtm data) {
+        double netIncome = data.cashFlowTtm.netIncome;
+        double depreciationAndAmortization = data.cashFlowTtm.depreciationAndAmortization;
+        double capitalExpenditure = data.cashFlowTtm.capitalExpenditure;
+        double changeInWorkingCapital = data.cashFlowTtm.changeInWorkingCapital;
+        
+        // Net Borrowing: approximate from financing activities
+        // Using debt repayment as proxy (negative value means repayment, so -debtRepayment = borrowing)
+        // This is a simplification since we don't have explicit debt issuance data
+        double netBorrowing = -data.cashFlowTtm.debtRepayment;
+        
+        // FCFE = Net_Income + D&A - CapEx - delta_working_capital + Net_Borrowing
+        return netIncome + depreciationAndAmortization - capitalExpenditure - changeInWorkingCapital + netBorrowing;
+    }
+
+    public static double calculateFcfe(CompanyFinancials company, int index) {
+        FinancialsTtm data = company.financials.get(index);
+        double netIncome = data.cashFlowTtm.netIncome;
+        double depreciationAndAmortization = data.cashFlowTtm.depreciationAndAmortization;
+        double capitalExpenditure = data.cashFlowTtm.capitalExpenditure;
+        double changeInWorkingCapital = data.cashFlowTtm.changeInWorkingCapital;
+        
+        // Net Borrowing = change in total debt from previous period (more accurate)
+        double netBorrowing = 0.0;
+        if (index + 1 < company.financials.size()) {
+            double currentTotalDebt = data.balanceSheet.totalDebt;
+            double previousTotalDebt = company.financials.get(index + 1).balanceSheet.totalDebt;
+            netBorrowing = currentTotalDebt - previousTotalDebt;
+        }
+        
+        // FCFE = Net_Income + D&A - CapEx - delta_working_capital + Net_Borrowing
+        return netIncome + depreciationAndAmortization - capitalExpenditure - changeInWorkingCapital + netBorrowing;
     }
 
     public static double calculateAccrualRatio(FinancialsTtm financialsTtm) {

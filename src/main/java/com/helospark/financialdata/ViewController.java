@@ -537,6 +537,11 @@ public class ViewController {
                                 .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgAdjustedFcf(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToAdjustedFcfPerShareRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build(),
+                        "fcfe", CalculatorFunctions.builder()
+                                .withMargin(company2 -> MarginCalculator.getAvgFcfeMargin(company2.financials, 0))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgFcfe(company2, 2))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfePerShareRatio(latestPriceFinal, company2, 0))
+                                .build(),
                         "operating_cashflow", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgOperatingCashFlowMargin(company2.financials, 0))
                                 .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgOperatingCashFlow(company2.financials, 2))

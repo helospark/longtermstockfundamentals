@@ -60,6 +60,12 @@ import jakarta.validation.constraints.Min;
 @RestController
 @RequestMapping("/{stock}/financials")
 public class FinancialsController {
+
+    @FunctionalInterface
+    interface TriFunction<T, U, V, R> {
+        R apply(T t, U u, V v);
+    }
+
     @Autowired
     List<FlagProvider> flagProviers;
 
@@ -266,6 +272,39 @@ public class FinancialsController {
     public List<SimpleDataElement> getTotalPayoutRatioFcfCompensationAdjusted(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
             @RequestParam(name = "endDate", required = false) LocalDate endDate) {
         return getIncomeData(stock, quarterly, endDate, financialsTtm -> toPercent(RatioCalculator.calculateTotalPayoutRatioAdjustedFcf(financialsTtm)));
+    }
+
+    @GetMapping("/pfcf_fcfe")
+    public List<SimpleDataElement> getPFcfe(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataCompany(stock, endDate, (financialsTtm, company) -> {
+            int index = company.financials.indexOf(financialsTtm);
+            return RatioCalculator.calculateFcfe(company, index) / financialsTtm.incomeStatementTtm.weightedAverageShsOut;
+        });
+    }
+
+    @GetMapping("/fcf_fcfe_margin")
+    public List<SimpleDataElement> getFcfeMargin(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataCompany(stock, endDate, (financialsTtm, company) -> {
+            int index = company.financials.indexOf(financialsTtm);
+            return toPercent(RatioCalculator.calculateFcfe(company, index) / financialsTtm.incomeStatementTtm.revenue);
+        });
+    }
+
+    @GetMapping("/total_payout_ratio_fcfe")
+    public List<SimpleDataElement> getTotalPayoutRatioFcfe(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly,
+            @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getIncomeDataCompany(stock, endDate, (financialsTtm, company) -> {
+            int index = company.financials.indexOf(financialsTtm);
+            return toPercent(RatioCalculator.calculateTotalPayoutRatioFcfe(company, index));
+        });
+    }
+
+    @GetMapping("/pfcf_fcfe_ratio")
+    public List<SimpleDataElement> getPFcfeRatio(@PathVariable("stock") String stock, @RequestParam(name = "quarterly", required = false) boolean quarterly, @RequestParam(name = "endDate", required = false) LocalDate endDate) {
+        return getPriceIncomeDataCompany(stock, quarterly, endDate, (price, financialsTtm, company) -> {
+            int index = company.financials.indexOf(financialsTtm);
+            return RatioCalculator.calculatePriceToFcfePerShareRatio(price, company, index);
+        });
     }
 
     @GetMapping("/total_payout_ratio_per_opcashflow")
@@ -2113,6 +2152,25 @@ public class FinancialsController {
             FinancialsTtm financialsTtm = company.financials.get(i);
             Double value = Optional.ofNullable(dataSupplier.apply(financialsTtm, company)).map(a -> a.doubleValue()).orElse(null);
             result.add(new SimpleDataElement(financialsTtm.getDate().toString(), value));
+        }
+        return result;
+    }
+
+    private List<SimpleDataElement> getPriceIncomeDataCompany(String stock, boolean quarterly, LocalDate endDate, TriFunction<Double, FinancialsTtm, CompanyFinancials, ? extends Number> dataSupplier) {
+        CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
+
+        List<SimpleDataElement> result = new ArrayList<>();
+        for (int i = 0; i < company.financials.size(); ++i) {
+            FinancialsTtm financialsTtm = company.financials.get(i);
+            if (quarterly) {
+                financialsTtm = new FinancialsTtm(financialsTtm, false);
+            }
+            Double value = Optional.ofNullable(dataSupplier.apply(financialsTtm.price, financialsTtm, company)).map(a -> a.doubleValue()).orElse(null);
+            result.add(new SimpleDataElement(financialsTtm.getDate().toString(), value));
+        }
+        if (company.financials.size() > 0 && company.latestPriceDate.compareTo(company.financials.get(0).getDate()) > 0) {
+            Double value = Optional.ofNullable(dataSupplier.apply(company.latestPrice, company.financials.get(0), company)).map(a -> a.doubleValue()).orElse(null);
+            result.add(0, new SimpleDataElement(company.latestPriceDate.toString(), value));
         }
         return result;
     }

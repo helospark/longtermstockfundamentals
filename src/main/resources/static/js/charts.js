@@ -484,6 +484,7 @@ createChartInternal("/financials/eps_excl_rnd", "EPS excluding research and deve
   }
 ]}, defaultEnabled=false);
 createChartInternal("/financials/pfcf", "FCF per share", {});
+createChartInternal("/financials/pfcf_fcfe", "FCFE per share", {});
 createChartInternal("/financials/ebitda_per_share", "EBITDA per share", {}, defaultEnabled=false);
 createChartInternal("/financials/operating_cash_flow_plus_rnd_per_share", "Operating cashflow + R&D per share", {});
 
@@ -499,6 +500,10 @@ createChartInternal("/financials/net_margin", "Net margin", {suggestedMin: -20, 
   {
     "url": "/financials/fcf_margin",
     "label": "FCF margin"
+  },
+  {
+    "url": "/financials/fcf_fcfe_margin",
+    "label": "FCFE margin"
   }
 ]});
 createChartInternal("/financials/operating_fcf_margin", "Operating FCF margin", {suggestedMin: -20, unit: '%'}, defaultEnabled=false);
@@ -528,6 +533,7 @@ createChartInternal("/financials/price_to_op_cash_ratio", "Price to operating ca
 createChartInternal("/financials/cape_ratio", "CAPE ratio", {suggestedMin: -5, suggestedMax: 100, quarterlyEnabled: false, avgEnabled: true}, defaultEnabled=false);
 createChartInternal("/financials/pfcf_ratio", "Price to FCF ratio", {suggestedMin: -5, suggestedMax: 50, quarterlyEnabled: false, avgEnabled: true, dropOutliers: true});
 createChartInternal("/financials/pfcf_compensation_adjusted_ratio", "Price to compensation adjusted FCF ratio", {suggestedMin: -5, suggestedMax: 50, quarterlyEnabled: false, avgEnabled: true, dropOutliers: true});
+createChartInternal("/financials/pfcf_fcfe_ratio", "Price to FCFE ratio", {suggestedMin: -5, suggestedMax: 50, quarterlyEnabled: false, avgEnabled: true, dropOutliers: true});
 createChartInternal("/financials/pe_excl_rnd_ratio", "PE ratio excluding", {
   suggestedMin: -5,
   suggestedMax: 50,

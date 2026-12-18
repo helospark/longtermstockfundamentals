@@ -111,7 +111,7 @@ public class WatchlistController {
         }
         if (request.calculatorParameters != null && request.calculatorParameters.type != null
                 && !(request.calculatorParameters.type.equals("eps") || request.calculatorParameters.type.equals("fcf") || request.calculatorParameters.type.equals("adjusted_fcf") || request.calculatorParameters.type.equals("operating_cashflow")
-                        || request.calculatorParameters.type.equals("residual_income"))) {
+                        || request.calculatorParameters.type.equals("residual_income") || request.calculatorParameters.type.equals("fcfe"))) {
             throw new WatchlistBadRequestException("Invalid calculator type");
         }
 

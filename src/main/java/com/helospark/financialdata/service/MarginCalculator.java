@@ -84,6 +84,37 @@ public class MarginCalculator {
         return sum / count;
     }
 
+    public static Double getAvgFcfeMargin(List<FinancialsTtm> financials, int oldIndex) {
+        double sum = 0.0;
+        int count = 0;
+        for (int i = oldIndex; i < oldIndex + 4 && i < financials.size(); ++i) {
+            double fcfe = calculateFcfe(financials, i);
+            double margin = fcfe / financials.get(i).incomeStatementTtm.revenue;
+            sum += margin;
+            ++count;
+        }
+        return sum / count;
+    }
+
+    private static double calculateFcfe(List<FinancialsTtm> financials, int i) {
+        FinancialsTtm current = financials.get(i);
+        double netIncome = current.cashFlowTtm.netIncome;
+        double depreciationAndAmortization = current.cashFlowTtm.depreciationAndAmortization;
+        double capitalExpenditure = current.cashFlowTtm.capitalExpenditure;
+        double changeInWorkingCapital = current.cashFlowTtm.changeInWorkingCapital;
+        
+        // Net Borrowing = change in total debt from previous period
+        double netBorrowing = 0.0;
+        if (i + 1 < financials.size()) {
+            double currentTotalDebt = current.balanceSheet.totalDebt;
+            double previousTotalDebt = financials.get(i + 1).balanceSheet.totalDebt;
+            netBorrowing = currentTotalDebt - previousTotalDebt;
+        }
+        
+        // FCFE = Net_Income + D&A - CapEx - delta_working_capital + Net_Borrowing
+        return netIncome + depreciationAndAmortization - capitalExpenditure - changeInWorkingCapital + netBorrowing;
+    }
+
     public static Double getAvgBookValuePerShare(List<FinancialsTtm> financials, int oldIndex) {
         double sum = 0.0;
         int count = 0;

@@ -523,6 +523,17 @@
       zeroBasedChangeListener: updateCalculation,
       continousTooltipCagr: true,
     });
+  } else if (calculatorType === 'fcfe') {
+    chart = createChart("/financials/pfcf_fcfe", "FCFE / share", {
+      additionalLabelsAtEnd: dates,
+      lazyLoading: false,
+      label: "past",
+      quarterlyEnabled: false,
+      enableTransactionHistory: false,
+      runAfter: updateCalculation,
+      zeroBasedChangeListener: updateCalculation,
+      continousTooltipCagr: true,
+    });
   } else if (calculatorType === 'operating_cashflow') {
     chart = createChart("/financials/pocf", "Operating Cash Flow / share", {
       additionalLabelsAtEnd: dates,
@@ -582,6 +593,17 @@
       });
     } else if (calculatorType === 'adjusted_fcf') {
         marginChart = createChart("/financials/fcf_compensation_adjusted_margin", "Adj FCF margin", {
+          additionalLabelsAtEnd: dates,
+          label: "past",
+          runAfter: updateCalculation,
+          zeroBasedChangeListener: updateCalculation,
+          quarterlyEnabled: false,
+          enableTransactionHistory: false,
+          lazyLoading: false,
+          continousTooltipCagr: true,
+        });
+      } else if (calculatorType === 'fcfe') {
+        marginChart = createChart("/financials/fcf_fcfe_margin", "FCFE margin", {
           additionalLabelsAtEnd: dates,
           label: "past",
           runAfter: updateCalculation,
@@ -681,6 +703,19 @@
             suggestedMin: -5,
             suggestedMax: 60
           });
+     } else if (calculatorType === 'fcfe') {
+           peChart = createChart("/financials/pfcf_fcfe_ratio", "Price to FCFE ratio", {
+             additionalLabelsAtEnd: dates,
+             label: "past",
+             runAfter: updateCalculation,
+             zeroBasedChangeListener: updateCalculation,
+             quarterlyEnabled: false,
+             enableTransactionHistory: false,
+             lazyLoading: false,
+             continousTooltipCagr: true,
+             suggestedMin: -5,
+             suggestedMax: 60
+           });
      } else if (calculatorType === 'operating_cashflow') {
           peChart = createChart("/financials/price_to_op_cash_ratio", "Price to operating cashflow ratio", {
             additionalLabelsAtEnd: dates,
@@ -740,6 +775,19 @@
        });
      } else if (calculatorType === 'adjusted_fcf') {
           totalPayoutChart = createChart("/financials/total_payout_ratio_fcf_compensation_adjusted", "Total payout ratio", {
+            additionalLabelsAtEnd: dates,
+            label: "past",
+            runAfter: updateCalculation,
+            zeroBasedChangeListener: updateCalculation,
+            quarterlyEnabled: false,
+            enableTransactionHistory: false,
+            lazyLoading: false,
+            continousTooltipCagr: true,
+            suggestedMin: -5,
+            suggestedMax: 150
+          });
+     } else if (calculatorType === 'fcfe') {
+          totalPayoutChart = createChart("/financials/total_payout_ratio_fcfe", "Total payout ratio", {
             additionalLabelsAtEnd: dates,
             label: "past",
             runAfter: updateCalculation,

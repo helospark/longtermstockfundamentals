@@ -81,6 +81,7 @@
       <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('eps')" th:classappend="${calculatorType == 'eps'} ? active : inactive">EPS</a></li>
       <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('fcf')" th:classappend="${calculatorType == 'fcf'} ? active : inactive">FCF</a></li>
       <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('adjusted_fcf')" th:classappend="${calculatorType == 'adjusted_fcf'} ? active : inactive">Adjusted FCF</a></li>
+      <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('fcfe')" th:classappend="${calculatorType == 'fcfe'} ? active : inactive">FCFE</a></li>
       <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('operating_cashflow')" th:classappend="${calculatorType == 'operating_cashflow'} ? active : inactive">Operating Cash Flow</a></li>
       <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('residual_income')" th:classappend="${calculatorType == 'residual_income'} ? active : inactive">Residual Income</a></li>
     </ul>
@@ -105,7 +106,7 @@
       <input th:value="${revenue}" id="revenue" type="text" class="form-control no-modify" placeholder="Revenue in millions">
     </div>
     <div class="col-md-2 mb-3">
-      <label for="startMargin">Start <span th:text="${#strings.equals(calculatorType, 'eps') ? 'net' : (#strings.equals(calculatorType, 'residual_income') ? 'net' : 'FCF')}"></span> margin</label>
+      <label for="startMargin">Start <span th:text="${#strings.equals(calculatorType, 'eps') ? 'net' : (#strings.equals(calculatorType, 'residual_income') ? 'net' : (#strings.equals(calculatorType, 'fcfe') ? 'FCFE' : 'FCF'))}"></span> margin</label>
       <input th:value="${startMargin}" id="startMargin" type="text" class="form-control" placeholder="Start margin">
     </div>
     <div class="col-md-2 mb-3">
@@ -131,7 +132,7 @@
       <input  th:value="${shareCount}" id="shareCount" type="text" class="form-control no-modify" placeholder="Share count">
     </div>
     <div class="col-md-2 mb-3">
-      <label for="endMargin">End <span th:text="${#strings.equals(calculatorType, 'eps') ? 'net' : (#strings.equals(calculatorType, 'residual_income') ? 'net' : 'FCF')}"></span> margin</label>
+      <label for="endMargin">End <span th:text="${#strings.equals(calculatorType, 'eps') ? 'net' : (#strings.equals(calculatorType, 'residual_income') ? 'net' : (#strings.equals(calculatorType, 'fcfe') ? 'FCFE' : 'FCF'))}"></span> margin</label>
       <input th:value="${endMargin}" id="endMargin" type="text" class="form-control" placeholder="End margin">
     </div>
     <div class="col-md-2 mb-3">
@@ -172,10 +173,10 @@
     <td  scope="col">Revenue</td>
   </tr>
   <tr id="table_eps">
-    <td  scope="col" th:text="${#strings.equals(calculatorType, 'eps') ? 'EPS' : (#strings.equals(calculatorType, 'residual_income') ? 'EPS' : 'FCF / share')}"></td>
+    <td  scope="col" th:text="${#strings.equals(calculatorType, 'eps') ? 'EPS' : (#strings.equals(calculatorType, 'residual_income') ? 'EPS' : (#strings.equals(calculatorType, 'fcfe') ? 'FCFE / share' : 'FCF / share'))}"></td>
   </tr>
   <tr id="table_deps">
-    <td  scope="col" th:text="${#strings.equals(calculatorType, 'eps') ? 'Discounted EPS' : (#strings.equals(calculatorType, 'residual_income') ? 'Discounted Residual Income' : 'Discounted FCF / share')}"></td>
+    <td  scope="col" th:text="${#strings.equals(calculatorType, 'eps') ? 'Discounted EPS' : (#strings.equals(calculatorType, 'residual_income') ? 'Discounted Residual Income' : (#strings.equals(calculatorType, 'fcfe') ? 'Discounted FCFE / share' : 'Discounted FCF / share'))}"></td>
   </tr>
   <tr id="table_bookvalue">
     <td  scope="col">Book Value / share</td>
