@@ -1,5 +1,19 @@
 let gameModal;
 
+
+// Helper to get settings or reasonable defaults
+function getGameSettings() {
+    return {
+        startYear: localStorage.getItem("sg_startYear") || "2014",
+        endYear: localStorage.getItem("sg_endYear") || "2014",
+        selection: localStorage.getItem("sg_selection") || "SP500",
+        minMarketCap: localStorage.getItem("sg_minMarketCap") || "0",
+        minDrawdown: localStorage.getItem("sg_minDrawdown"),
+        minInvestmentScore: localStorage.getItem("sg_minInvestmentScore"),
+    };
+}
+
+
 function openConfigModal() {
     const settings = getGameSettings();
 

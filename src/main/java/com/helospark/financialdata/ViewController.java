@@ -2,9 +2,11 @@ package com.helospark.financialdata;
 
 import static com.helospark.financialdata.service.Helpers.findIndexWithOrBeforeDate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Currency;
 import java.util.List;
@@ -82,11 +84,19 @@ public class ViewController {
     private UserRepository userRepository;
 
     @GetMapping("/stock/{stock}")
-    public String stock(@PathVariable("stock") String stock, Model model, HttpServletRequest request, RedirectAttributes redirectAttributes) {
+    public String stock(@PathVariable("stock") String stock, Model model, HttpServletRequest request, RedirectAttributes redirectAttributes,
+            @RequestParam(required = false, name = "stockGame") boolean stockGame) {
+        // In stock-game mode the ticker is passed base64-encoded (prefixed with "base64:")
+        // so the ticker is not revealed in the URL to the user.
+        if (stockGame && stock != null && stock.startsWith("base64:")) {
+            String encoded = stock.substring("base64:".length());
+            stock = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+        }
         if (!symbolIndexProvider.doesCompanyExists(stock)) {
             return "redirect:/stock/AAPL?error=Stock not found";
         } else {
             fillModelWithCommonStockData(stock, model, request);
+            model.addAttribute("stockGame", stockGame);
             return "stock";
         }
     }
@@ -503,6 +513,12 @@ public class ViewController {
             @RequestParam(required = false, name = "historical") String historical,
             @RequestParam(required = false, name = "endDate") String endDate,
             @RequestParam(required = false, name = "stockGame") boolean stockGame) {
+        // In stock-game mode the ticker is passed base64-encoded (prefixed with "base64:")
+        // so the ticker is not revealed in the URL to the user.
+        if (stockGame && stock != null && stock.startsWith("base64:")) {
+            String encoded = stock.substring("base64:".length());
+            stock = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+        }
         if (!symbolIndexProvider.doesCompanyExists(stock)) {
             redirectAttributes.addAttribute("generalInfo", "stock_not_found");
             return "redirect:/";
@@ -538,6 +554,26 @@ public class ViewController {
                     }
                     Optional<Double> actualCagr10yr = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, tenYearEnd);
                     model.addAttribute("actualCagr10yr", actualCagr10yr.orElse(null));
+
+                    if (stockGame) {
+                        String industry = orUnknown(company.profile.industry);
+                        String countryName = "unknown country";
+                        if (company.profile.country != null) {
+                            Locale countryLocale = new Locale("", company.profile.country);
+                            countryName = countryLocale.getDisplayCountry();
+                        }
+                        String displayCompanyName = orUnknown(company.profile.companyName);
+
+                        double daysDiff = Math.abs(ChronoUnit.DAYS.between(endDateLocal, now)) / 365.0;
+                        double totalReturn = (Math.pow(1.0 + actualCagr.orElse(0.0) / 100.0, daysDiff) - 1.0) * 100.0;
+
+                        double daysDiff10yr = Math.abs(ChronoUnit.DAYS.between(endDateLocal, tenYearEnd)) / 365.0;
+                        double totalReturn10yr = (Math.pow(1.0 + actualCagr10yr.orElse(0.0) / 100.0, daysDiff10yr) - 1.0) * 100.0;
+
+                        var stockGameData = new StockGameData(endDateLocal, actualCagr.orElse(0.0), industry, displayCompanyName, countryName, totalReturn);
+                        model.addAttribute("stockGameData", stockGameData);
+                        model.addAttribute("actualCagr10yrTotalReturn", totalReturn10yr);
+                    }
                 } else {
                     index = 0;
                     offset = 0.0;
@@ -791,6 +827,7 @@ public class ViewController {
             model.addAttribute("stockToLoad", "INTC");
         }
         model.addAttribute("companyName", companyName);
+        model.addAttribute("stockBase64", Base64.getEncoder().encodeToString(stock.getBytes(StandardCharsets.UTF_8)));
 
     }
 

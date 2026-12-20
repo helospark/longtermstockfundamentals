@@ -23,6 +23,8 @@
   <script  th:unless="${isPaidAccount}" async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4680762769337689" crossorigin="anonymous"></script>
   <script src="../js/charts-common.js"></script>
   <script src="/js/common.js"></script>
+  <script src="https://cdn.datatables.net/1.13.1/js/jquery.dataTables.min.js"></script>
+  <script src="/js/stock-game-settings.js"></script>
   
   <title th:if="${stockGame != true}" th:text="${companyName} + ' complex DCF calculator'"></title>
   <title th:if="${stockGame == true}">**** complex DCF calculator</title>
@@ -121,6 +123,7 @@
   <span id="current-book-value" th:text="${bookValuePerShare}" style="display:none"></span>
 
 
+
 <form id="dcf_form">
   <div class="form-row row">
     <div class="col-md-2 mb-3">
@@ -182,13 +185,122 @@
 
 <h3 id="fair_value">Value: </h3>
 <span id="current_price"></span>
-<div th:if="${endDate != null}" id="backtest-container" style="margin-top: 10px;">
+<div th:if="${endDate != null}" th:unless="${stockGame == true}" id="backtest-container" style="margin-top: 10px;">
   <button class="btn btn-warning btn-sm" onclick="runBacktest()">Backtest</button>
   <div id="backtest-result" style="margin-top: 5px;"></div>
 </div>
 <span id="actual-cagr" th:text="${actualCagr}" style="display:none"></span>
 <span id="actual-cagr-10yr" th:text="${actualCagr10yr}" style="display:none"></span>
 <span id="company-name" th:text="${companyName}" style="display:none"></span>
+<span id="stock-game-original-date" th:text="${stockGameData.date}" style="display:none" th:if="${stockGame == true}"></span>
+
+
+
+  <div th:fragment="stockGameSection" th:if="${stockGame == true}">
+      <section class="container my-4 p-4 border rounded bg-light">
+          <h2>Stock game</h2>
+  
+          <p class="lead">
+              You are seeing the financial data of the stock as if the date was
+              <b><span id="stock-game-original-date-display" th:text="${stockGameData.date}">2015-01-01</span></b> for a company in
+              <b><span th:text="${stockGameData.industry}">Technology</span></b> sector, headquartered in
+              <b><span th:text="${stockGameData.country}">US</span></b>.
+              After studying the financials, try to make a guess of what the CAGR of this stock is until today.
+          </p>
+  
+          <form id="gameForm" onsubmit="guessAndReveal(event)" class="row g-3 align-items-center mb-3">
+              <div class="col-auto">
+                  <input type="number" step="0.01" class="form-control" id="cagrGuess" placeholder="CAGR %" required>
+              </div>
+              <div class="col-auto">
+                  <button type="submit" class="btn btn-primary">Guess</button>
+              </div>
+          </form>
+  
+          <div id="revealSection" class="alert alert-info d-none" role="alert">
+              <span id="actualCagrResult" class="d-none" th:text="${#numbers.formatDecimal(stockGameData.cagr, 1, 2)}"></span>
+              <span id="totalReturnResult" class="d-none" th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)}"></span>
+              The company actually returned
+              <strong th:text="${#numbers.formatDecimal(stockGameData.cagr, 1, 2)} + '%'">12.34%</strong>
+              CAGR (total <strong th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)} + '%'">12.34%</strong>) since <span th:text="${stockGameData.date}">2015-01-01</span>.<br>
+              Over 10 years:
+              <strong th:text="${#numbers.formatDecimal(actualCagr10yr, 1, 2)} + '%'">12.34%</strong>
+              CAGR (total <strong th:text="${#numbers.formatDecimal(actualCagr10yrTotalReturn, 1, 2)} + '%'">12.34%</strong>) since <span th:text="${stockGameData.date}">2015-01-01</span>. <br />
+              The company is <strong th:text="${stock} + ' (' + ${stockGameData.name} + ')'">AAPL (Apple Inc.)</strong>.
+          </div>
+  
+          <div class="d-flex gap-2 stock-game-buttons">
+              <a id="next-game-btn" th:href="@{/stock-game}" class="btn btn-secondary">Next</a>
+              <a th:href="${stockGame == true} ? '/stock/base64:' + ${stockBase64} + '?stockGame=true' : '/stock/' + ${stock}" class="btn btn-outline-dark">Show</a>
+              <button type="button" class="btn btn-outline-secondary" onclick="openConfigModal()">Configure</button>
+              <button type="button" class="btn btn-outline-secondary" onclick="showScoreboardModal()">Score</button>
+          </div>
+  
+      </section>
+  
+      <script th:inline="javascript">
+          function saveScoreToLocalStorage() {
+              const guessInput = document.getElementById('cagrGuess');
+              const actualSpan = document.getElementById('actualCagrResult');
+              const totalReturnSpan = document.getElementById('totalReturnResult');
+              const stockSpan = document.getElementById('stock');
+              const originalStockDateSpan = document.getElementById('stock-game-original-date');
+  
+              if (!guessInput || !actualSpan || !stockSpan) {
+                  console.error("Required elements for scoreboard were not found.");
+                  return;
+              }
+  
+              const cagrGuess = parseFloat(guessInput.value);
+              const totalReturns = parseFloat(totalReturnSpan.innerText);
+              const actualReturn = parseFloat(actualSpan.textContent || actualSpan.innerText);
+              const symbol = (stockSpan.textContent || stockSpan.innerText).trim();
+              const originalStockDate = originalStockDateSpan.innerText;
+  
+              if (isNaN(cagrGuess)) {
+                  alert("Please enter a valid number for your guess.");
+                  return;
+              }
+  
+              const scoreEntry = {
+                  symbol: symbol,
+                  guess: cagrGuess,
+                  actual: actualReturn,
+                  totalReturns: totalReturns,
+                  error: Math.abs(cagrGuess - actualReturn),
+                  date: new Date().toISOString(),
+                  originalDate: new Date(originalStockDate.trim()).toISOString()
+              };
+  
+              let scoreHistory = [];
+              const savedData = localStorage.getItem('stockGameScoreboard');
+  
+              if (savedData) {
+                  try {
+                      scoreHistory = JSON.parse(savedData);
+                  } catch (e) {
+                      console.error("Error parsing existing scoreboard data:", e);
+                      scoreHistory = [];
+                  }
+              }
+  
+              scoreHistory.unshift(scoreEntry);
+  
+              localStorage.setItem('stockGameScoreboard', JSON.stringify(scoreHistory));
+          }
+  
+          function guessAndReveal(event) {
+              event.preventDefault();
+              saveScoreToLocalStorage();
+              const revealDiv = document.getElementById('revealSection');
+              if (revealDiv) {
+                  revealDiv.classList.remove('d-none');
+              }
+              runBacktest();
+          }
+      </script>
+  </div>
+
 
 <div id="charts">
 </div>
