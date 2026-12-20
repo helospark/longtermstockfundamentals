@@ -211,22 +211,14 @@ public class RatioCalculator {
         return result;
     }
 
-    public static Double calculateDividendPayoutRatioAvg(List<FinancialsTtm> financials, int years) {
+    public static Double calculateDividendPayoutRatioAvg(List<FinancialsTtm> financials, int index) {
         double sum = 0.0;
-
-        int startIndex = 0;
-        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
-        if (endIndex < 0) {
-            endIndex = financials.size();
-        }
-
         int count = 0;
-        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+        for (int i = index; i < index + 4 && i < financials.size(); ++i) {
             sum += calculateDividendPayoutRatio(financials.get(i));
             ++count;
         }
-
-        return sum / count;
+        return count > 0 ? sum / count : 0.0;
     }
 
     public static Double calculateDividendPayoutRatioFcf(FinancialsTtm data) {
@@ -241,22 +233,14 @@ public class RatioCalculator {
         return result;
     }
 
-    public static double calculateDividendPayoutRatioAvgFcf(List<FinancialsTtm> financials, int years) {
+    public static double calculateDividendPayoutRatioAvgFcf(List<FinancialsTtm> financials, int index) {
         double sum = 0.0;
-
-        int startIndex = 0;
-        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
-        if (endIndex < 0) {
-            endIndex = financials.size();
-        }
-
         int count = 0;
-        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+        for (int i = index; i < index + 4 && i < financials.size(); ++i) {
             sum += calculateDividendPayoutRatioFcf(financials.get(i));
             ++count;
         }
-
-        return sum / count;
+        return count > 0 ? sum / count : 0.0;
     }
 
     public static Double calculateDividendPayoutRatioAdjustedFcf(FinancialsTtm data) {
@@ -272,22 +256,14 @@ public class RatioCalculator {
         return result;
     }
 
-    public static double calculateDividendPayoutRatioAvgAdjustedFcf(List<FinancialsTtm> financials, int years) {
+    public static double calculateDividendPayoutRatioAvgAdjustedFcf(List<FinancialsTtm> financials, int index) {
         double sum = 0.0;
-
-        int startIndex = 0;
-        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
-        if (endIndex < 0) {
-            endIndex = financials.size();
-        }
-
         int count = 0;
-        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+        for (int i = index; i < index + 4 && i < financials.size(); ++i) {
             sum += calculateDividendPayoutRatioAdjustedFcf(financials.get(i));
             ++count;
         }
-
-        return sum / count;
+        return count > 0 ? sum / count : 0.0;
     }
 
     public static Double calculateDividendPayoutRatioOperatingCashFlow(FinancialsTtm data) {
@@ -303,22 +279,14 @@ public class RatioCalculator {
         return result;
     }
 
-    public static double calculateDividendPayoutRatioAvgOperatingCashFlow(List<FinancialsTtm> financials, int years) {
+    public static double calculateDividendPayoutRatioAvgOperatingCashFlow(List<FinancialsTtm> financials, int index) {
         double sum = 0.0;
-
-        int startIndex = 0;
-        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
-        if (endIndex < 0) {
-            endIndex = financials.size();
-        }
-
         int count = 0;
-        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
+        for (int i = index; i < index + 4 && i < financials.size(); ++i) {
             sum += calculateDividendPayoutRatioOperatingCashFlow(financials.get(i));
             ++count;
         }
-
-        return sum / count;
+        return count > 0 ? sum / count : 0.0;
     }
 
     public static Double calculateTotalPayoutRatioFcfe(FinancialsTtm data) {
@@ -368,22 +336,14 @@ public class RatioCalculator {
         return sum / count;
     }
 
-    public static double calculateDividendPayoutRatioAvgFcfe(CompanyFinancials company, int years) {
+    public static double calculateDividendPayoutRatioAvgFcfe(CompanyFinancials company, int index) {
         double sum = 0.0;
-
-        int startIndex = 0;
-        int endIndex = Helpers.findIndexWithOrBeforeDate(company.financials, LocalDate.now().minusYears(years));
-        if (endIndex < 0) {
-            endIndex = company.financials.size();
-        }
-
         int count = 0;
-        for (int i = startIndex; i <= endIndex && i < company.financials.size(); ++i) {
+        for (int i = index; i < index + 4 && i < company.financials.size(); ++i) {
             sum += calculateDividendPayoutRatioFcfe(company, i);
             ++count;
         }
-
-        return sum / count;
+        return count > 0 ? sum / count : 0.0;
     }
 
     public static double calculatePriceToFcfePerShareRatio(double price, FinancialsTtm financialsTtm) {

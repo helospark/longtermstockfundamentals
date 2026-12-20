@@ -48,6 +48,8 @@ import com.helospark.financialdata.service.ReturnWithDividendCalculator;
 import com.helospark.financialdata.service.RoicCalculator;
 import com.helospark.financialdata.service.SymbolAtGlanceProvider;
 import com.helospark.financialdata.service.exchanges.Exchanges;
+
+import static com.helospark.financialdata.service.Helpers.findIndexWithOrBeforeDate;
 import com.helospark.financialdata.util.glance.AtGlanceData;
 import com.helospark.financialdata.util.spconstituents.PortfolioCompareGenerator;
 
@@ -498,7 +500,8 @@ public class ViewController {
             @RequestParam(required = false, name = "startPayout") Double startPayoutRatio,
             @RequestParam(required = false, name = "endPayout") Double endPayoutRatio,
             @RequestParam(required = false, name = "type") String type,
-            @RequestParam(required = false, name = "historical") String historical) {
+            @RequestParam(required = false, name = "historical") String historical,
+            @RequestParam(required = false, name = "endDate") String endDate) {
         if (!symbolIndexProvider.doesCompanyExists(stock)) {
             redirectAttributes.addAttribute("generalInfo", "stock_not_found");
             return "redirect:/";
@@ -515,43 +518,70 @@ public class ViewController {
                 var tradingCurrency = Optional.ofNullable(company.profile.currency).orElse("");
                 var reportedCurrency = Optional.ofNullable(company.profile.reportedCurrency).orElse("");
                 LocalDate now = LocalDate.now();
-                double latestPriceInTradingCurrency = latestPriceProvider.provideLatestPrice(stock);
-                if (tradingCurrency.equals("GBp")) {
-                    latestPriceInTradingCurrency /= 100;
-                    tradingCurrency = "GBP";
+                final LocalDate fxDate;
+                final int index;
+                if (endDate != null) {
+                    LocalDate endDateLocal = LocalDate.parse(endDate);
+                    int computedIndex = findIndexWithOrBeforeDate(company.financials, endDateLocal);
+                    index = computedIndex < 0 ? 0 : computedIndex;
+                    fxDate = endDateLocal;
+                } else {
+                    index = 0;
+                    fxDate = now;
                 }
-                double latestPriceFinal = DataLoader.convertFx(latestPriceInTradingCurrency, tradingCurrency, reportedCurrency, now, true).orElse(latestPriceInTradingCurrency);
+                double latestPriceInTradingCurrency;
+                if (endDate != null && company.financials.size() > 0) {
+                    latestPriceInTradingCurrency = company.financials.get(index).price;
+                } else {
+                    latestPriceInTradingCurrency = latestPriceProvider.provideLatestPrice(stock);
+                    if (tradingCurrency.equals("GBp")) {
+                        latestPriceInTradingCurrency /= 100;
+                        tradingCurrency = "GBP";
+                    }
+                }
+                double latestPriceFinal = DataLoader.convertFx(latestPriceInTradingCurrency, tradingCurrency, reportedCurrency, fxDate, true).orElse(latestPriceInTradingCurrency);
+
+                List<String> availableDates = new ArrayList<>();
+                if (company.financials != null) {
+                    for (int i = 0; i < company.financials.size(); i++) {
+                        // ensure the oldest offered date still has at least 2 years (~8 quarters) of data
+                        if (company.financials.size() - i >= 8) {
+                            availableDates.add(company.financials.get(i).getDate().toString());
+                        }
+                    }
+                }
+                model.addAttribute("availableDates", availableDates);
 
                 Map<String, CalculatorFunctions> calculatorFunctions = Map.of(
                         "eps", CalculatorFunctions.builder()
-                                .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvg(company2.financials, 2))
-                                .withMultiple(company2 -> RatioCalculator.calculatePriceToEarningsRatio(latestPriceFinal, company2.financials.get(0)))
+                                .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, index))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvg(company2.financials, index))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToEarningsRatio(latestPriceFinal, company2.financials.get(index)))
                                 .build(),
                         "fcf", CalculatorFunctions.builder()
-                                .withMargin(company2 -> MarginCalculator.getAvgFcfMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgFcf(company2.financials, 2))
-                                .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfPerShareRatio(latestPriceFinal, company2.financials.get(0)))
+                                .withMargin(company2 -> MarginCalculator.getAvgFcfMargin(company2.financials, index))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgFcf(company2.financials, index))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfPerShareRatio(latestPriceFinal, company2.financials.get(index)))
                                 .build(),
                         "adjusted_fcf", CalculatorFunctions.builder()
-                                .withMargin(company2 -> MarginCalculator.getAvgAdjustedFcfMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgAdjustedFcf(company2.financials, 2))
-                                .withMultiple(company2 -> RatioCalculator.calculatePriceToAdjustedFcfPerShareRatio(latestPriceFinal, company2.financials.get(0)))
+                                .withMargin(company2 -> MarginCalculator.getAvgAdjustedFcfMargin(company2.financials, index))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgAdjustedFcf(company2.financials, index))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToAdjustedFcfPerShareRatio(latestPriceFinal, company2.financials.get(index)))
                                 .build(),
                         "fcfe", CalculatorFunctions.builder()
-                                .withMargin(company2 -> MarginCalculator.getAvgFcfeMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgFcfe(company2, 2))
-                                .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfePerShareRatio(latestPriceFinal, company2, 0))
+                                .withMargin(company2 -> MarginCalculator.getAvgFcfeMargin(company2.financials, index))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgFcfe(company2, index))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfePerShareRatio(latestPriceFinal, company2, index))
                                 .build(),
                         "operating_cashflow", CalculatorFunctions.builder()
-                                .withMargin(company2 -> MarginCalculator.getAvgOperatingCashFlowMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgOperatingCashFlow(company2.financials, 2))
-                                .withMultiple(company2 -> RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company2.financials.get(0)))
+                                .withMargin(company2 -> MarginCalculator.getAvgOperatingCashFlowMargin(company2.financials, index))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgOperatingCashFlow(company2.financials, index))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company2.financials.get(index)))
                                 .build(),
                         "residual_income", CalculatorFunctions.builder()
-                                .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvg(company2.financials, 2))
-                                .withMultiple(company2 -> RatioCalculator.calculatePriceToBookRatio(latestPriceFinal, company2.financials.get(0)))
+                                .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, index))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvg(company2.financials, index))
+                                .withMultiple(company2 -> RatioCalculator.calculatePriceToBookRatio(latestPriceFinal, company2.financials.get(index)))
                                 .build());
 
                 if (company.financials.size() > 0) {
@@ -580,11 +610,11 @@ public class ViewController {
                     if (endMultiple == null) {
 
                         if (type.equals("operating_cashflow")) {
-                            endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company.financials.get(0))).orElse(12.0);
+                            endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company.financials.get(index))).orElse(12.0);
                         } else if (type.equals("residual_income")) {
 
                             double roeDecreaseMultipleByEndPeriod = 0.92;
-                            double roe = RoicCalculator.calculateROE(company.financials.get(0)) * roeDecreaseMultipleByEndPeriod;
+                            double roe = RoicCalculator.calculateROE(company.financials.get(index)) * roeDecreaseMultipleByEndPeriod;
                             double g = (roe * (1.0 - 0.5)) / 100.0; // assuming 50% dividend payout at the end period
                             double fairPB = (roe - g) / (nonNullOf(discountParam, 10.0) / 100.0 - g);
 
@@ -624,9 +654,9 @@ public class ViewController {
                     }
                     double endPayoutRatioResult = nonNullOf(endPayoutRatio, startPayoutRatioResult);
 
-                    model.addAttribute("revenue", (double) company.financials.get(0).incomeStatementTtm.revenue / 1_000_000);
-                    model.addAttribute("shareCount", company.financials.get(0).incomeStatementTtm.weightedAverageShsOut / 1000);
-                    double bookValuePerShare = (double) company.financials.get(0).balanceSheet.totalStockholdersEquity / company.financials.get(0).incomeStatementTtm.weightedAverageShsOut;
+                    model.addAttribute("revenue", (double) company.financials.get(index).incomeStatementTtm.revenue / 1_000_000);
+                    model.addAttribute("shareCount", company.financials.get(index).incomeStatementTtm.weightedAverageShsOut / 1000);
+                    double bookValuePerShare = (double) company.financials.get(index).balanceSheet.totalStockholdersEquity / company.financials.get(index).incomeStatementTtm.weightedAverageShsOut;
                     model.addAttribute("bookValuePerShare", bookValuePerShare);
 
                     model.addAttribute("startGrowth", String.format("%.2f", startGrowth));
@@ -647,12 +677,13 @@ public class ViewController {
                     model.addAttribute("endPayout", String.format("%.0f", endPayoutRatioResult));
                     model.addAttribute("calculatorType", type);
                     model.addAttribute("historical", historical);
+                    model.addAttribute("endDate", endDate);
                     if (tradingCurrency.equals(reportedCurrency)) {
                         model.addAttribute("reportingCurrencyToTradingCurrencyRate", 1.0);
                     } else {
-                        Optional<Double> exchangeRate = DataLoader.convertFx(1.0, reportedCurrency, tradingCurrency, now, true);
+                        Optional<Double> exchangeRate = DataLoader.convertFx(1.0, reportedCurrency, tradingCurrency, fxDate, true);
                         if (!exchangeRate.isPresent()) {
-                            LOGGER.error("Cannot convert exchange rates {}->{} at date {}", reportedCurrency, tradingCurrency, now);
+                            LOGGER.error("Cannot convert exchange rates {}->{} at date {}", reportedCurrency, tradingCurrency, fxDate);
                         }
                         model.addAttribute("reportingCurrencyToTradingCurrencyRate", exchangeRate.orElse(1.0));
                     }
@@ -662,7 +693,7 @@ public class ViewController {
                     //    latestPriceInTradingCurrency /= 100.0;
                 }
 
-                Optional<Double> priceInReportCurrency = DataLoader.convertFx(latestPriceInTradingCurrency, company.profile.currency, company.profile.reportedCurrency, LocalDate.now(), false);
+                Optional<Double> priceInReportCurrency = DataLoader.convertFx(latestPriceInTradingCurrency, company.profile.currency, company.profile.reportedCurrency, fxDate, false);
                 model.addAttribute("latestPrice", priceInReportCurrency.orElse(company.latestPrice));
                 model.addAttribute("latestPriceTradingCurrency", latestPriceInTradingCurrency);
                 model.addAttribute("tradingCurrencySymbol", getCurrencySymbol(company.profile.currency));

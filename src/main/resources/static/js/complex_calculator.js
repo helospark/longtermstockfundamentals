@@ -22,50 +22,6 @@
   bookValueInputs = [];
   dates = [];
   bookValueChart = undefined;
-  
-  dateObj = new Date();
-  dateObj.setFullYear(dateObj.getFullYear() + 1);
-  
-  for (i=0; i < 10; ++i) {
-    liDateElement = document.createElement("td");
-    date = dateToString(dateObj);
-    liDateElement.innerText = dateObj.getFullYear();
-    dates.push(date);
-    $("#table_dates").append(liDateElement);
-    
-    depsInput = document.createElement("input");
-    depsInput.className="yearInput";
-    dEpsInputs.push(depsInput);
-    liEpsElement = document.createElement("td");
-    liEpsElement.appendChild(depsInput);
-    $("#table_deps").append(liEpsElement);
-    
-    
-    epsInput = document.createElement("input");
-    epsInput.className="yearInput";
-    epsInputs.push(epsInput);
-    liEpsElement = document.createElement("td");
-    liEpsElement.appendChild(epsInput);
-    $("#table_eps").append(liEpsElement);
-    
-    revInput = document.createElement("input");
-    revInput.className="yearInput";
-    revInputs.push(revInput);
-    liEpsElement = document.createElement("td");
-    liEpsElement.appendChild(revInput);
-    $("#table_revenue").append(liEpsElement);
-    
-    bookValueInput = document.createElement("input");
-    bookValueInput.className="yearInput";
-    bookValueInputs.push(bookValueInput);
-    liEpsElement = document.createElement("td");
-    liEpsElement.appendChild(bookValueInput);
-    $("#table_bookvalue").append(liEpsElement);
-    
-    
-    
-    dateObj.setFullYear(dateObj.getFullYear() + 1);
-  }
 
   function updateListWithCurrentElement(chart, epses) {
       currentLabels = chart.data.labels;
@@ -367,10 +323,56 @@
       });
    
    
-  var stock = document.getElementById("stock").innerText;
-  var stockToLoad = document.getElementById("stockToLoad").innerText;
-  var calculatorType = document.getElementById("calculatorType").innerText;
-  var historicalParam = document.getElementById("historical").innerText;
+  var stock = document.getElementById("stock").innerText;
+  var stockToLoad = document.getElementById("stockToLoad").innerText;
+  var calculatorType = document.getElementById("calculatorType").innerText;
+  var endDate = document.getElementById("endDate").innerText;
+  var historicalParam = document.getElementById("historical").innerText;
+  
+  dateObj = endDate && endDate.trim() !== "" ? new Date(endDate) : new Date();
+  dateObj.setFullYear(dateObj.getFullYear() + 1);
+  
+  for (i=0; i < 10; ++i) {
+    liDateElement = document.createElement("td");
+    date = dateToString(dateObj);
+    console.log("Future date " + date);
+    liDateElement.innerText = dateObj.getFullYear();
+    dates.push(date);
+    $("#table_dates").append(liDateElement);
+    
+    depsInput = document.createElement("input");
+    depsInput.className="yearInput";
+    dEpsInputs.push(depsInput);
+    liEpsElement = document.createElement("td");
+    liEpsElement.appendChild(depsInput);
+    $("#table_deps").append(liEpsElement);
+    
+    
+    epsInput = document.createElement("input");
+    epsInput.className="yearInput";
+    epsInputs.push(epsInput);
+    liEpsElement = document.createElement("td");
+    liEpsElement.appendChild(epsInput);
+    $("#table_eps").append(liEpsElement);
+    
+    revInput = document.createElement("input");
+    revInput.className="yearInput";
+    revInputs.push(revInput);
+    liEpsElement = document.createElement("td");
+    liEpsElement.appendChild(revInput);
+    $("#table_revenue").append(liEpsElement);
+    
+    bookValueInput = document.createElement("input");
+    bookValueInput.className="yearInput";
+    bookValueInputs.push(bookValueInput);
+    liEpsElement = document.createElement("td");
+    liEpsElement.appendChild(bookValueInput);
+    $("#table_bookvalue").append(liEpsElement);
+    
+    
+    
+    dateObj.setFullYear(dateObj.getFullYear() + 1);
+  }
 
 
 

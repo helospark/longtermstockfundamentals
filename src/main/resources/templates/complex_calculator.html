@@ -57,16 +57,25 @@
     function changeCalculatorType(type) {
         const currentUrl = new URL(window.location.href);
         const searchParams = new URLSearchParams(currentUrl.search);
-        
+        searchParams.set("type", type);
+        currentUrl.search = searchParams.toString();
+        window.location.href = currentUrl.toString();
+    }
+
+    function changeDate(date) {
+        const currentUrl = new URL(window.location.href);
+        const searchParams = new URLSearchParams(currentUrl.search);
+        // remove all existing parameters
         var keysToRemove = [];
-        for (keyAsd of searchParams.keys()) {
-          keysToRemove.push(keyAsd);
+        for (key of searchParams.keys()) {
+          keysToRemove.push(key);
         }
         for (key of keysToRemove) {
-          console.log("Deleting " + key);
           searchParams.delete(key);
         }
-        searchParams.set("type", type);
+        if (date != null && date !== "" && date !== "undefined") {
+            searchParams.set("endDate", date);
+        }
         currentUrl.search = searchParams.toString();
         window.location.href = currentUrl.toString();
     }
@@ -86,6 +95,17 @@
       <li><a th:class="dropdown-item" href="#" onclick="changeCalculatorType('residual_income')" th:classappend="${calculatorType == 'residual_income'} ? active : inactive">Residual Income</a></li>
     </ul>
   </div>
+  <div style="float:right; margin-right: 10px;">
+    <a class="btn btn-secondary dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+      Backtest date
+    </a>
+    <ul id="calculator-date-dropdown" class="dropdown-menu">
+      <li><a th:class="dropdown-item" href="#" onclick="changeDate(null)" th:classappend="${endDate == null} ? active : inactive">Latest</a></li>
+      <li th:each="date : ${availableDates}">
+        <a th:class="dropdown-item" href="#" th:attr="data-date=${date}" onclick="changeDate(this.getAttribute('data-date'))" th:classappend="${endDate == date} ? active : inactive" th:text="${date}"></a>
+      </li>
+    </ul>
+  </div>
   <div class="clearFloat"></div>
   
   
@@ -95,6 +115,7 @@
   <span id="trading-currency-symbol" th:text="${tradingCurrencySymbol}" style="display:none"></span>
   <span id="stockToLoad" th:text="${stockToLoad}" style="display:none"></span>
   <span id="calculatorType" th:text="${calculatorType}" style="display:none"></span>
+  <span id="endDate" th:text="${endDate}" style="display:none"></span>
   <span id="historical" th:text="${historical}" style="display:none"></span>
   <span id="current-book-value" th:text="${bookValuePerShare}" style="display:none"></span>
 
