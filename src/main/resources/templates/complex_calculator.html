@@ -232,7 +232,7 @@
   
           <div class="d-flex gap-2 stock-game-buttons">
               <a id="next-game-btn" th:href="@{/stock-game}" class="btn btn-secondary">Next</a>
-              <a th:href="${stockGame == true} ? '/stock/base64:' + ${stockBase64} + '?stockGame=true' : '/stock/' + ${stock}" class="btn btn-outline-dark">Show</a>
+              <a th:href="${stockGame == true} ? '/stock/base64:' + ${stockBase64} : '/stock/' + ${stock}" class="btn btn-outline-dark">Show</a>
               <button type="button" class="btn btn-outline-secondary" onclick="openConfigModal()">Configure</button>
               <button type="button" class="btn btn-outline-secondary" onclick="showScoreboardModal()">Score</button>
               <button type="button" class="btn btn-outline-danger" onclick="exitStockGame()">Exit stock game</button>

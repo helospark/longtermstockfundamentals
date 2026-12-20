@@ -263,6 +263,12 @@
       
       expectedGrowth = reverseDcf(request, marginOfSafety);
       fairPrice = convertFx(value, exchangeRate);
+
+      // Set the CAGR guess input field to the calculated expected return
+      var cagrGuessInput = document.getElementById("cagrGuess");
+      if (cagrGuessInput) {
+          cagrGuessInput.value = (expectedGrowth * 100.0).toFixed(2);
+      }
       
          $("#fair_value").html("Value: " + currencySymbol + "<span id=\"fair-value\">" + fairPrice.toFixed(2) + "</span>");
         // if (!hidePrice) {
@@ -955,5 +961,33 @@
           });
      }
 
-    
+
+    // Build Next button URL with saved game settings (same as /stock-game)
+    function updateNextButtonUrl() {
+        const settings = getGameSettings();
+        const params = new URLSearchParams();
+        
+        params.set("startYear", settings.startYear);
+        params.set("endYear", settings.endYear);
+        params.set("selection", settings.selection);
+        params.set("minMarketCap", settings.minMarketCap);
+        appendSettingIfPresent(params, settings, 'revenueGrowth');
+        appendSettingIfPresent(params, settings, 'minDrawdown');
+        appendSettingIfPresent(params, settings, 'minInvestmentScore');
+
+        const nextBtn = document.getElementById("next-game-btn");
+        if (nextBtn) {
+            nextBtn.href = "/stock-game?" + params.toString();
+        }
+    }
+
+    function appendSettingIfPresent(params, settings, key) {
+        const val = settings?.[key];
+        if (val !== undefined && val !== null && val !== '') {
+            params.set(key, val);
+        }
+    }
+
+    updateNextButtonUrl();
+
     updateCalculation();

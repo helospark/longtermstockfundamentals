@@ -102,10 +102,13 @@ function populateProfile() {
               
               innerHtml += "<div class=\"description-text-div\">" + description + "</div>";
 
-              document.getElementById("stock-description").innerHTML = innerHtml;
-              $("#show-description-link").click(function() {
-                $("#stock-description").toggleClass("hidden-element");
-              });
+              var stockDescriptionEl = document.getElementById("stock-description");
+              if (stockDescriptionEl) {
+                stockDescriptionEl.innerHTML = innerHtml;
+                $("#show-description-link").click(function() {
+                  $("#stock-description").toggleClass("hidden-element");
+                });
+              }
             }
           })
           .catch(err => { console.log(err); });

@@ -14,12 +14,26 @@
           <ul class="dropdown-menu dropdown-menu-dark">
             <li><a class="dropdown-item" th:href="'/inspire?stock=' + ${stock}"><i class="topnav-icon fa-solid fa-lightbulb"></i><span class="topnav-text">Inspire</span></a></li>
             <li><a class="dropdown-item" th:href="'/sp500?stock=' + ${stock}"><i class="topnav-icon fa-solid fa-chart-line"></i><span class="topnav-text">S&P 500</span></a></li>
-            <li><a class="dropdown-item" th:href="'/stock-game'"><i class="topnav-icon fa-solid fa-gamepad"></i><span class="topnav-text">Stock Game</span></a></li>
+            <li><a class="dropdown-item" href="#" onclick="startStockGameWithSettings(); return false;"><i class="topnav-icon fa-solid fa-gamepad"></i><span class="topnav-text">Stock Game</span></a></li>
             <li><a class="dropdown-item" th:href="'/reference-tables?stock=' + ${stock}"><i class="topnav-icon fa-solid fa-chart-line"></i><span class="topnav-text">Reference tables</span></a></li>
           </ul>
     </div>
-  
+   
   
   <input id="autoComplete"  autocomplete="off">
   <div th:if="${haveLimitedStocksCount}" style="float:right"><span th:text="${currentlyViewText} + '/' + ${viewLimitText}"></span></div>
+
+  <script th:inline="javascript">
+    function startStockGameWithSettings() {
+        var p = new URLSearchParams();
+        p.set('startYear', localStorage.getItem('sg_startYear') || '2016');
+        p.set('endYear', localStorage.getItem('sg_endYear') || '2018');
+        p.set('selection', localStorage.getItem('sg_selection') || 'SP500');
+        p.set('minMarketCap', localStorage.getItem('sg_minMarketCap') || '0.0');
+        if (localStorage.getItem('sg_revenueGrowth')) p.set('revenueGrowth', localStorage.getItem('sg_revenueGrowth'));
+        if (localStorage.getItem('sg_minDrawdown')) p.set('minDrawdown', localStorage.getItem('sg_minDrawdown'));
+        if (localStorage.getItem('sg_minInvestmentScore')) p.set('minInvestmentScore', localStorage.getItem('sg_minInvestmentScore'));
+        location.href = '/stock-game?' + p.toString();
+    }
+  </script>
 </div>
