@@ -145,11 +145,11 @@
     </div>
     <div class="col-md-2 mb-3">
       <label for="shareChange">End payout %</label>
-      <input th:value="${startPayout}" id="endPayout" type="text" class="form-control" placeholder="Payout">
+      <input th:value="${endPayout}" id="endPayout" type="text" class="form-control" placeholder="Payout">
     </div>
 
     <div class="col-md-2 mb-3">
-      <label for="endMultiple">End multiple</label>
+      <label for="endMultiple"><span th:text="${#strings.equals(calculatorType, 'residual_income') ? 'End PB multiple' : 'End multiple'}" /></label>
       <input th:value="${endMultiple}" id="endMultiple" type="text" class="form-control" placeholder="End multiple">
       <input th:value="${startMultiple}" id="startMultiple" type="hidden" class="form-control" placeholder="Start multiple">
     </div>

@@ -755,7 +755,7 @@ public class StockDataDownloader {
         data.epsFcfCorrelation = GrowthCorrelationCalculator.calculateEpsFcfCorrelation(company.financials, offsetYear + 7, offsetYear + 0).orElse(Double.NaN).floatValue();
 
         data.dividendYield = (float) (DividendCalculator.getDividendYield(company, index) * 100.0);
-        data.dividendPayoutRatio = (float) (RatioCalculator.calculatePayoutRatio(financial) * 100.0);
+        data.dividendPayoutRatio = (float) (RatioCalculator.calculateDividendPayoutRatio(financial) * 100.0);
         data.dividendFcfPayoutRatio = (float) (RatioCalculator.calculateFcfPayoutRatio(financial) * 100.0);
 
         data.tpr = (float) RatioCalculator.calculateTotalPayoutRatio(financial);

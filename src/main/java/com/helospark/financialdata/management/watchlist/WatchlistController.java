@@ -163,6 +163,9 @@ public class WatchlistController {
         if (request.bookValues != null && request.bookValues.size() > 11) {
             throw new WatchlistBadRequestException("Maximum of 10 element supported");
         }
+        if (request.payoutRatios != null && request.payoutRatios.size() > 11) {
+            throw new WatchlistBadRequestException("Maximum of 10 element supported");
+        }
         for (var element : request.dates) {
             try {
                 LocalDate.parse(element);

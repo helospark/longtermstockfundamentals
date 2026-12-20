@@ -69,7 +69,7 @@ public class DividendFlagProvider implements FlagProvider {
         double sum = 0.0;
         int count = 0;
         for (int i = offset; i < offset + limit && i < company.financials.size(); ++i) {
-            Double payoutRatio = RatioCalculator.calculatePayoutRatio(company.financials.get(i));
+            Double payoutRatio = RatioCalculator.calculateDividendPayoutRatio(company.financials.get(i));
             if (payoutRatio != null) {
                 sum += payoutRatio;
                 ++count;

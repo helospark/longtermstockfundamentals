@@ -21,6 +21,7 @@ public class WatchlistExpectationHistoryElement {
     public List<Double> shareCount;
     public List<Double> peRatios;
     public List<Double> bookValues;
+    public List<Double> payoutRatios;
 
     @DynamoDbPartitionKey
     public String getEmailSymbolKey() {
@@ -126,6 +127,14 @@ public class WatchlistExpectationHistoryElement {
 
     public void setBookValues(List<Double> bookValues) {
         this.bookValues = bookValues;
+    }
+
+    public List<Double> getPayoutRatios() {
+        return payoutRatios;
+    }
+
+    public void setPayoutRatios(List<Double> payoutRatios) {
+        this.payoutRatios = payoutRatios;
     }
 
 }

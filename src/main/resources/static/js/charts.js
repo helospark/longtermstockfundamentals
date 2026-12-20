@@ -1037,6 +1037,7 @@ createChartInternal("/financials/volatility", "Volatility", {
   }
 });
 
+/*
 createChartInternal("/financials/return_with_reinvested_dividend", "Total returns", {
   label: "Returns with reinvested dividends",
   quarterlyEnabled: false,
@@ -1045,7 +1046,7 @@ createChartInternal("/financials/return_with_reinvested_dividend", "Total return
     "url": "/financials/price",
     "label": "price"
   }
-]});
+]});*/
 
 
 createChartInternal("/financials/price_with_dividends_growth_rate#1", "Expected returns", {

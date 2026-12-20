@@ -40,7 +40,7 @@ public class RatioCalculator {
         return (double) data.balanceSheet.totalStockholdersEquity / data.incomeStatement.weightedAverageShsOut;
     }
 
-    public static double calculatePayoutRatio(FinancialsTtm data) {
+    public static double calculateDividendPayoutRatio(FinancialsTtm data) {
         return (double) -data.cashFlowTtm.dividendsPaid / data.incomeStatementTtm.netIncome;
     }
 
@@ -211,7 +211,7 @@ public class RatioCalculator {
         return result;
     }
 
-    public static Double calculateTotalPayoutRatioAvg(List<FinancialsTtm> financials, int years) {
+    public static Double calculateDividendPayoutRatioAvg(List<FinancialsTtm> financials, int years) {
         double sum = 0.0;
 
         int startIndex = 0;
@@ -222,36 +222,17 @@ public class RatioCalculator {
 
         int count = 0;
         for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
-            sum += calculateTotalPayoutRatio(financials.get(i));
+            sum += calculateDividendPayoutRatio(financials.get(i));
             ++count;
         }
 
         return sum / count;
     }
 
-    public static Double calculatePayoutRatioAvg(List<FinancialsTtm> financials, int years) {
-        double sum = 0.0;
-
-        int startIndex = 0;
-        int endIndex = Helpers.findIndexWithOrBeforeDate(financials, LocalDate.now().minusYears(years));
-        if (endIndex < 0) {
-            endIndex = financials.size();
-        }
-
-        int count = 0;
-        for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
-            sum += calculatePayoutRatio(financials.get(i));
-            ++count;
-        }
-
-        return sum / count;
-    }
-
-    public static Double calculateTotalPayoutRatioFcf(FinancialsTtm data) {
-        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased - data.cashFlowTtm.commonStockIssued);
+    public static Double calculateDividendPayoutRatioFcf(FinancialsTtm data) {
         double dividendPayed = -data.cashFlowTtm.dividendsPaid;
 
-        double totalPayed = dividendPayed + netStockRepurchased;
+        double totalPayed = dividendPayed;
         double result = totalPayed / data.cashFlowTtm.freeCashFlow;
 
         if (!Double.isFinite(result)) {
@@ -260,7 +241,7 @@ public class RatioCalculator {
         return result;
     }
 
-    public static double calculateTotalPayoutRatioAvgFcf(List<FinancialsTtm> financials, int years) {
+    public static double calculateDividendPayoutRatioAvgFcf(List<FinancialsTtm> financials, int years) {
         double sum = 0.0;
 
         int startIndex = 0;
@@ -271,19 +252,17 @@ public class RatioCalculator {
 
         int count = 0;
         for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
-            sum += calculateTotalPayoutRatioFcf(financials.get(i));
+            sum += calculateDividendPayoutRatioFcf(financials.get(i));
             ++count;
         }
 
         return sum / count;
     }
 
-    public static Double calculateTotalPayoutRatioAdjustedFcf(FinancialsTtm data) {
-        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased
-                - data.cashFlowTtm.commonStockIssued);
+    public static Double calculateDividendPayoutRatioAdjustedFcf(FinancialsTtm data) {
         double dividendPayed = -data.cashFlowTtm.dividendsPaid;
 
-        double totalPayed = dividendPayed + netStockRepurchased;
+        double totalPayed = dividendPayed;
         double adjustedFcf = data.cashFlowTtm.freeCashFlow - data.cashFlowTtm.stockBasedCompensation;
         double result = totalPayed / adjustedFcf;
 
@@ -293,7 +272,7 @@ public class RatioCalculator {
         return result;
     }
 
-    public static double calculateTotalPayoutRatioAvgAdjustedFcf(List<FinancialsTtm> financials, int years) {
+    public static double calculateDividendPayoutRatioAvgAdjustedFcf(List<FinancialsTtm> financials, int years) {
         double sum = 0.0;
 
         int startIndex = 0;
@@ -304,19 +283,17 @@ public class RatioCalculator {
 
         int count = 0;
         for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
-            sum += calculateTotalPayoutRatioAdjustedFcf(financials.get(i));
+            sum += calculateDividendPayoutRatioAdjustedFcf(financials.get(i));
             ++count;
         }
 
         return sum / count;
     }
 
-    public static Double calculateTotalPayoutRatioOperatingCashFlow(FinancialsTtm data) {
-        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased
-                - data.cashFlowTtm.commonStockIssued);
+    public static Double calculateDividendPayoutRatioOperatingCashFlow(FinancialsTtm data) {
         double dividendPayed = -data.cashFlowTtm.dividendsPaid;
 
-        double totalPayed = dividendPayed + netStockRepurchased;
+        double totalPayed = dividendPayed;
         double operatingCashFlow = data.cashFlowTtm.operatingCashFlow;
         double result = totalPayed / operatingCashFlow;
 
@@ -326,7 +303,7 @@ public class RatioCalculator {
         return result;
     }
 
-    public static double calculateTotalPayoutRatioAvgOperatingCashFlow(List<FinancialsTtm> financials, int years) {
+    public static double calculateDividendPayoutRatioAvgOperatingCashFlow(List<FinancialsTtm> financials, int years) {
         double sum = 0.0;
 
         int startIndex = 0;
@@ -337,7 +314,7 @@ public class RatioCalculator {
 
         int count = 0;
         for (int i = startIndex; i <= endIndex && i < financials.size(); ++i) {
-            sum += calculateTotalPayoutRatioOperatingCashFlow(financials.get(i));
+            sum += calculateDividendPayoutRatioOperatingCashFlow(financials.get(i));
             ++count;
         }
 
@@ -359,13 +336,11 @@ public class RatioCalculator {
         return result;
     }
 
-    public static Double calculateTotalPayoutRatioFcfe(CompanyFinancials company, int index) {
+    public static Double calculateDividendPayoutRatioFcfe(CompanyFinancials company, int index) {
         FinancialsTtm data = company.financials.get(index);
-        double netStockRepurchased = ((double) -data.cashFlowTtm.commonStockRepurchased
-                - data.cashFlowTtm.commonStockIssued);
         double dividendPayed = -data.cashFlowTtm.dividendsPaid;
 
-        double totalPayed = dividendPayed + netStockRepurchased;
+        double totalPayed = dividendPayed;
         double fcfe = calculateFcfe(company, index);
         double result = totalPayed / fcfe;
 
@@ -393,7 +368,7 @@ public class RatioCalculator {
         return sum / count;
     }
 
-    public static double calculateTotalPayoutRatioAvgFcfe(CompanyFinancials company, int years) {
+    public static double calculateDividendPayoutRatioAvgFcfe(CompanyFinancials company, int years) {
         double sum = 0.0;
 
         int startIndex = 0;
@@ -404,7 +379,7 @@ public class RatioCalculator {
 
         int count = 0;
         for (int i = startIndex; i <= endIndex && i < company.financials.size(); ++i) {
-            sum += calculateTotalPayoutRatioFcfe(company, i);
+            sum += calculateDividendPayoutRatioFcfe(company, i);
             ++count;
         }
 
@@ -434,12 +409,12 @@ public class RatioCalculator {
         double depreciationAndAmortization = data.cashFlowTtm.depreciationAndAmortization;
         double capitalExpenditure = data.cashFlowTtm.capitalExpenditure;
         double changeInWorkingCapital = data.cashFlowTtm.changeInWorkingCapital;
-        
+
         // Net Borrowing: approximate from financing activities
         // Using debt repayment as proxy (negative value means repayment, so -debtRepayment = borrowing)
         // This is a simplification since we don't have explicit debt issuance data
         double netBorrowing = -data.cashFlowTtm.debtRepayment;
-        
+
         // FCFE = Net_Income + D&A - CapEx - delta_working_capital + Net_Borrowing
         return netIncome + depreciationAndAmortization - capitalExpenditure - changeInWorkingCapital + netBorrowing;
     }
@@ -450,7 +425,7 @@ public class RatioCalculator {
         double depreciationAndAmortization = data.cashFlowTtm.depreciationAndAmortization;
         double capitalExpenditure = data.cashFlowTtm.capitalExpenditure;
         double changeInWorkingCapital = data.cashFlowTtm.changeInWorkingCapital;
-        
+
         // Net Borrowing = change in total debt from previous period (more accurate)
         double netBorrowing = 0.0;
         if (index + 1 < company.financials.size()) {
@@ -458,7 +433,7 @@ public class RatioCalculator {
             double previousTotalDebt = company.financials.get(index + 1).balanceSheet.totalDebt;
             netBorrowing = currentTotalDebt - previousTotalDebt;
         }
-        
+
         // FCFE = Net_Income + D&A - CapEx - delta_working_capital + Net_Borrowing
         return netIncome + depreciationAndAmortization - capitalExpenditure - changeInWorkingCapital + netBorrowing;
     }

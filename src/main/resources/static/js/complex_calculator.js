@@ -117,12 +117,16 @@
       
       currentMax = Math.max.apply(Math, currentData);
 
+      console.log("UPDATING MAX: " + currentMax + " " + maxEps);
       if (currentMax > maxEps && !isNaN(currentMax)) {
         maxEps = currentMax;
       }
       maxEps *= 1.05;
-      if (!isNaN(maxEps) && chart.originalOptions.suggestedMax === undefined) {
+      if (!isNaN(maxEps) && (chart.originalOptions.suggestedMax === undefined) || (maxEps <= chart.originalOptions.suggestedMax )) {
         chart.options.scales.y.max = maxEps;
+      }
+      if (chart.originalOptions.suggestedMinOfMax !== undefined) {
+        chart.options.scales.y.max = chart.originalOptions.suggestedMinOfMax;
       }
       chart.update();
   }
@@ -266,21 +270,27 @@
     return currentBound;
   }
 
+  function safeNumber(selector) {
+      var val = $(selector).val();
+      var num = Number(val);
+      return isNaN(num) ? 0.0 : num;
+  }
+
   function updateCalculation() {
       request = {};
-      request.revenue = Number($("#revenue").val()) * 1000000;
-      request.startGrowth = Number($("#startGrowth").val()) / 100.0 + 1.0;
-      request.endGrowth = Number($("#endGrowth").val()) / 100.0 + 1.0;
-      request.startMargin = Number($("#startMargin").val()) / 100.0;
-      request.endMargin = Number($("#endMargin").val()) / 100.0;
-      request.startShareChange = Number($("#shareChange").val()) / 100.0 + 1.0;
-      request.endShareChange = Number($("#endShareChange").val()) / 100.0 + 1.0;
-      request.discount = Number($("#discount").val()) / 100.0;
-      request.shareCount = Number($("#shareCount").val()) * 1000;
-      request.startMultiple = Number($("#startMultiple").val());
-      request.endMultiple = Number($("#endMultiple").val());
-      request.startPayoutRatio = Number($("#startPayout").val()) / 100.0;
-      request.endPayoutRatio = Number($("#endPayout").val()) / 100.0;
+      request.revenue = safeNumber("#revenue") * 1000000;
+      request.startGrowth = safeNumber("#startGrowth") / 100.0 + 1.0;
+      request.endGrowth = safeNumber("#endGrowth") / 100.0 + 1.0;
+      request.startMargin = safeNumber("#startMargin") / 100.0;
+      request.endMargin = safeNumber("#endMargin") / 100.0;
+      request.startShareChange = safeNumber("#shareChange") / 100.0 + 1.0;
+      request.endShareChange = safeNumber("#endShareChange") / 100.0 + 1.0;
+      request.discount = safeNumber("#discount") / 100.0;
+      request.shareCount = safeNumber("#shareCount") * 1000;
+      request.startMultiple = safeNumber("#startMultiple");
+      request.endMultiple = safeNumber("#endMultiple");
+      request.startPayoutRatio = safeNumber("#startPayout") / 100.0;
+      request.endPayoutRatio = safeNumber("#endPayout") / 100.0;
       request.currentPrice = Number($("#current-price").text());
       request.calculatorType = document.getElementById("calculatorType").innerText;
       request.bookValuePerShare = Number($("#current-book-value").text()) || 0;
@@ -313,6 +323,7 @@
       calculatorExpectationHistory.shareCount  = updateListWithCurrentElement(shareCountChart, shareCounts).map(point => point.y);
       calculatorExpectationHistory.peRatios  = updateListWithCurrentElement(peChart, peRatios).map(point => point.y);
       calculatorExpectationHistory.bookValues = (bookValues && bookValueChart !== undefined) ? updateListWithCurrentElement(bookValueChart, bookValues).map(point => point.y) : (bookValues ? bookValues.map(point => point.y) : []);
+      calculatorExpectationHistory.payoutRatios  = updateListWithCurrentElement(totalPayoutChart, totalPayouts).map(point => point.y);
       calculatorExpectationHistory.type = document.getElementById("calculatorType").innerText;
       calculatorExpectationHistory.multiple = request.endMultiple;
       calculatorExpectationHistory.value = fairPrice;
@@ -335,7 +346,6 @@
       if (bookValueChart !== undefined && bookValues) {
         updateChart(bookValueChart, bookValues);
       }
-      console.log("PAYOUT chart: " + totalPayoutChart);
       if (totalPayoutChart !== undefined) {
         updateChart(totalPayoutChart, totalPayouts);
       }
@@ -395,6 +405,9 @@
         }
         if (data.bookValues && bookValueChart) {
           updateChart(bookValueChart, createPairedObjects(data.dates, data.bookValues), connectToPrevious=false);
+        }
+        if (data.payoutRatios) {
+          updateChart(totalPayoutChart, createPairedObjects(data.dates, data.payoutRatios), connectToPrevious=false);
         }
    }
 
@@ -748,7 +761,7 @@
 
 
     if (calculatorType === 'eps') {
-      totalPayoutChart = createChart("/financials/total_payout_ratio", "Total payout ratio", {
+      totalPayoutChart = createChart("/financials/dividend_payout_ratio", "Dividend payout ratio", {
            additionalLabelsAtEnd: dates,
            label: "past",
            runAfter: updateCalculation,
@@ -757,11 +770,12 @@
            enableTransactionHistory: false,
            lazyLoading: false,
            continousTooltipCagr: true,
-           suggestedMin: -5,
-           suggestedMax: 150
+           suggestedMin: 0,
+           suggestedMax: 150,
+           suggestedMinOfMax: 150
        });
      } else if (calculatorType === 'fcf') {
-      totalPayoutChart = createChart("/financials/total_payout_ratio_fcf", "Total payout ratio", {
+      totalPayoutChart = createChart("/financials/total_payout_ratio_fcf", "Dividend payout ratio", {
            additionalLabelsAtEnd: dates,
            label: "past",
            runAfter: updateCalculation,
@@ -770,11 +784,12 @@
            enableTransactionHistory: false,
            lazyLoading: false,
            continousTooltipCagr: true,
-           suggestedMin: -5,
-           suggestedMax: 150
+           suggestedMin: 0,
+           suggestedMax: 150,
+           suggestedMinOfMax: 150
        });
      } else if (calculatorType === 'adjusted_fcf') {
-          totalPayoutChart = createChart("/financials/total_payout_ratio_fcf_compensation_adjusted", "Total payout ratio", {
+          totalPayoutChart = createChart("/financials/total_payout_ratio_fcf_compensation_adjusted", "Dividend payout ratio", {
             additionalLabelsAtEnd: dates,
             label: "past",
             runAfter: updateCalculation,
@@ -783,11 +798,12 @@
             enableTransactionHistory: false,
             lazyLoading: false,
             continousTooltipCagr: true,
-            suggestedMin: -5,
-            suggestedMax: 150
+            suggestedMin: 0,
+            suggestedMax: 150,
+            suggestedMinOfMax: 150
           });
      } else if (calculatorType === 'fcfe') {
-          totalPayoutChart = createChart("/financials/total_payout_ratio_fcfe", "Total payout ratio", {
+          totalPayoutChart = createChart("/financials/total_payout_ratio_fcfe", "Dividend payout ratio", {
             additionalLabelsAtEnd: dates,
             label: "past",
             runAfter: updateCalculation,
@@ -796,11 +812,12 @@
             enableTransactionHistory: false,
             lazyLoading: false,
             continousTooltipCagr: true,
-            suggestedMin: -5,
-            suggestedMax: 150
+            suggestedMin: 0,
+            suggestedMax: 150,
+            suggestedMinOfMax: 150
           });
      } else if (calculatorType === 'operating_cashflow') {
-          totalPayoutChart = createChart("/financials/total_payout_ratio_per_opcashflow", "Total payout ratio", {
+          totalPayoutChart = createChart("/financials/total_payout_ratio_per_opcashflow", "Dividend payout ratio", {
             additionalLabelsAtEnd: dates,
             label: "past",
             runAfter: updateCalculation,
@@ -809,11 +826,12 @@
             enableTransactionHistory: false,
             lazyLoading: false,
             continousTooltipCagr: true,
-            suggestedMin: -5,
-            suggestedMax: 150
+            suggestedMin: 0,
+            suggestedMax: 150,
+            suggestedMinOfMax: 150
           });
      } else if (calculatorType === 'residual_income') {
-          totalPayoutChart = createChart("/financials/total_payout_ratio", "Total payout ratio", {
+          totalPayoutChart = createChart("/financials/dividend_payout_ratio", "Dividend payout ratio", {
             additionalLabelsAtEnd: dates,
             label: "past",
             runAfter: updateCalculation,
@@ -822,8 +840,9 @@
             enableTransactionHistory: false,
             lazyLoading: false,
             continousTooltipCagr: true,
-            suggestedMin: -5,
-            suggestedMax: 150
+            suggestedMin: 0,
+            suggestedMax: 150,
+            suggestedMinOfMax: 150
           });
      }
 

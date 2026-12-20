@@ -335,7 +335,7 @@
       endMultiple = Number($("#endMultiple").val());
       currentPrice = Number($("#current-price").text());
       startPayout = Number($("#startPayout").val());
-      endPayout = Number($("#endPayout").text());
+      endPayout = Number($("#endPayout").val());
       
       calculatorParameters = {
         startMargin: startMargin,

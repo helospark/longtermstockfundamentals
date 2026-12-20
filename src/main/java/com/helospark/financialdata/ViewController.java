@@ -45,6 +45,7 @@ import com.helospark.financialdata.service.GrowthCalculator;
 import com.helospark.financialdata.service.MarginCalculator;
 import com.helospark.financialdata.service.RatioCalculator;
 import com.helospark.financialdata.service.ReturnWithDividendCalculator;
+import com.helospark.financialdata.service.RoicCalculator;
 import com.helospark.financialdata.service.SymbolAtGlanceProvider;
 import com.helospark.financialdata.service.exchanges.Exchanges;
 import com.helospark.financialdata.util.glance.AtGlanceData;
@@ -524,32 +525,32 @@ public class ViewController {
                 Map<String, CalculatorFunctions> calculatorFunctions = Map.of(
                         "eps", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvg(company2.financials, 2))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvg(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToEarningsRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build(),
                         "fcf", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgFcfMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgFcf(company2.financials, 2))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgFcf(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfPerShareRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build(),
                         "adjusted_fcf", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgAdjustedFcfMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgAdjustedFcf(company2.financials, 2))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgAdjustedFcf(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToAdjustedFcfPerShareRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build(),
                         "fcfe", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgFcfeMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgFcfe(company2, 2))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgFcfe(company2, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToFcfePerShareRatio(latestPriceFinal, company2, 0))
                                 .build(),
                         "operating_cashflow", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgOperatingCashFlowMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculateTotalPayoutRatioAvgOperatingCashFlow(company2.financials, 2))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvgOperatingCashFlow(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build(),
                         "residual_income", CalculatorFunctions.builder()
                                 .withMargin(company2 -> MarginCalculator.getAvgNetMargin(company2.financials, 0))
-                                .withPayoutRatio(company2 -> RatioCalculator.calculatePayoutRatioAvg(company2.financials, 2))
+                                .withPayoutRatio(company2 -> RatioCalculator.calculateDividendPayoutRatioAvg(company2.financials, 2))
                                 .withMultiple(company2 -> RatioCalculator.calculatePriceToBookRatio(latestPriceFinal, company2.financials.get(0)))
                                 .build());
 
@@ -581,7 +582,23 @@ public class ViewController {
                         if (type.equals("operating_cashflow")) {
                             endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToOpCashflowRatio(latestPriceFinal, company.financials.get(0))).orElse(12.0);
                         } else if (type.equals("residual_income")) {
-                            endMultiple = Optional.ofNullable(RatioCalculator.calculatePriceToBookRatio(latestPriceFinal, company.financials.get(0))).orElse(1.5);
+
+                            double roeDecreaseMultipleByEndPeriod = 0.92;
+                            double roe = RoicCalculator.calculateROE(company.financials.get(0)) * roeDecreaseMultipleByEndPeriod;
+                            double g = (roe * (1.0 - 0.5)) / 100.0; // assuming 50% dividend payout at the end period
+                            double fairPB = (roe - g) / (nonNullOf(discountParam, 10.0) / 100.0 - g);
+
+                            if (fairPB < 0) {
+                                fairPB = 1.0;
+                            }
+                            if (fairPB < 0.1) {
+                                fairPB = 0.1;
+                            }
+                            if (fairPB > 8.0) {
+                                fairPB = 8.0;
+                            }
+
+                            endMultiple = fairPB;
                         } else {
                             endMultiple = 12.0;
                             if (endGrowth > 12) {
@@ -600,15 +617,12 @@ public class ViewController {
                         startPayoutRatioResult = calculatorFunctions.get(type).payoutRatio.apply(company) * 100.0;
 
                         if (!type.equals("residual_income")) {
-                            if (startPayoutRatioResult <= 80.0) {
-                                startPayoutRatioResult = 100.0;
-                            }
                             if (startPayoutRatioResult >= 100.0) {
                                 startPayoutRatioResult = 100.0;
                             }
                         }
                     }
-                    double endPayoutRatioResult = nonNullOf(endPayoutRatio, startShareCountGrowth);
+                    double endPayoutRatioResult = nonNullOf(endPayoutRatio, startPayoutRatioResult);
 
                     model.addAttribute("revenue", (double) company.financials.get(0).incomeStatementTtm.revenue / 1_000_000);
                     model.addAttribute("shareCount", company.financials.get(0).incomeStatementTtm.weightedAverageShsOut / 1000);
@@ -621,8 +635,13 @@ public class ViewController {
                     model.addAttribute("endMargin", String.format("%.2f", endMargin));
                     model.addAttribute("shareChange", String.format("%.2f", startShareCountGrowth));
                     model.addAttribute("endShareChange", String.format("%.2f", endShareCountGrowth));
-                    model.addAttribute("startMultiple", String.format("%.0f", startMultiple));
-                    model.addAttribute("endMultiple", String.format("%.0f", endMultiple));
+                    if (type.equals("residual_income")) {
+                        model.addAttribute("startMultiple", String.format("%.2f", startMultiple));
+                        model.addAttribute("endMultiple", String.format("%.2f", endMultiple));
+                    } else {
+                        model.addAttribute("startMultiple", String.format("%.0f", startMultiple));
+                        model.addAttribute("endMultiple", String.format("%.0f", endMultiple));
+                    }
                     model.addAttribute("discount", String.format("%.0f", discount));
                     model.addAttribute("startPayout", String.format("%.0f", startPayoutRatioResult));
                     model.addAttribute("endPayout", String.format("%.0f", endPayoutRatioResult));

@@ -29,6 +29,7 @@ public class AddToWatchlistExpectationHistoryRequest {
     @NotNull
     public List<Double> peRatios;
     public List<Double> bookValues;
+    public List<Double> payoutRatios;
     @NotEmpty
     @NotNull
     @Length(min = 0, max = 20)

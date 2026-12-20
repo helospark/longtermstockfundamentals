@@ -388,6 +388,7 @@ public class WatchlistService {
         elementToUpdate.type = request.type;
         elementToUpdate.value = request.value;
         elementToUpdate.multiple = request.multiple;
+        elementToUpdate.payoutRatios = request.payoutRatios;
 
         watchlistExpectationHistoryRepository.save(elementToUpdate);
     }
