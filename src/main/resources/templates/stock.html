@@ -72,9 +72,10 @@
                 The company is <strong th:text="${stock} + ' (' + ${stockGameData.name} + ')'">AAPL (Apple Inc.)</strong>.
             </div>
     
-            <div class="d-flex gap-2">
+            <div class="d-flex gap-2 stock-game-buttons">
                 <a id="next-game-btn" th:href="@{/stock-game}" class="btn btn-secondary">Next</a>
                 <a th:href="@{/stock/{symbol}(symbol=${stock})}" class="btn btn-outline-dark">Show</a>
+                <button type="button" class="btn btn-outline-dark" onclick="openCalculator()">Calculator</button>
                 <button type="button" class="btn btn-outline-secondary" onclick="openConfigModal()">Configure</button>
                 <button type="button" class="btn btn-outline-secondary" onclick="showScoreboardModal()">Score</button>
             </div>
@@ -190,6 +191,12 @@
                 }
             }
 
+            function openCalculator() {
+                var stock = document.getElementById("stock").innerText;
+                var endDate = document.getElementById("stock-game-original-date").innerText;
+                var url = "/calculator/" + stock + "?stockGame=true&endDate=" + endDate;
+                window.open(url, '_blank');
+            }
 
         </script>
     </div>

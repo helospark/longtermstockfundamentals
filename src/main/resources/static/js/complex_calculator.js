@@ -309,7 +309,104 @@
         updateChart(peChart, peRatios);
       }
   }
-  
+
+  function runBacktest() {
+      var endDateSpan = document.getElementById("endDate");
+      var endDateStr = endDateSpan ? endDateSpan.innerText : "";
+
+      var resultHtml = $("#calculatorResult").html();
+      if (!resultHtml) {
+          $("#backtest-result").html("No saved expectation found.");
+          return;
+      }
+      var saved;
+      try {
+          saved = JSON.parse(resultHtml);
+      } catch (e) {
+          $("#backtest-result").html("Failed to parse saved expectation.");
+          return;
+      }
+
+      // Revert endDate to null (latest data)
+      endDate = null;
+
+      var chartsToUpdate = [chart, revChart, marginChart, shareCountChart, peChart, totalPayoutChart];
+      if (bookValueChart !== undefined) {
+        chartsToUpdate.push(bookValueChart);
+      }
+
+      var promises = chartsToUpdate.map(function(c) {
+        if (c !== undefined && typeof c.doUpdateChart === 'function') {
+          return c.doUpdateChart();
+        }
+        return Promise.resolve();
+      });
+
+      Promise.all(promises).then(function() {
+          // Pair new future dates with the saved expectation values
+          var savedEps = saved.eps || [];
+          var savedRevenues = saved.revenue || [];
+          var savedMargins = saved.margin || [];
+          var savedShareCounts = saved.shareCount || [];
+          var savedPeRatios = saved.peRatios || [];
+          var savedBookValues = saved.bookValues || [];
+          var savedPayoutRatios = saved.payoutRatios || [];
+
+          var len = Math.min(dates.length, savedEps.length);
+          var newEpses = [];
+          var newRevenues = [];
+          var newMargins = [];
+          var newShareCounts = [];
+          var newPeRatios = [];
+          var newBookValues = [];
+          var newPayoutRatios = [];
+          for (var j = 0; j < len; j++) {
+              newEpses.push({x: saved.dates[j], y: savedEps[j]});
+              newRevenues.push({x: saved.dates[j], y: savedRevenues[j]});
+              newMargins.push({x: saved.dates[j], y: savedMargins[j]});
+              newShareCounts.push({x: saved.dates[j], y: savedShareCounts[j]});
+              newPeRatios.push({x: saved.dates[j], y: savedPeRatios[j]});
+              newBookValues.push({x: saved.dates[j], y: savedBookValues[j]});
+              newPayoutRatios.push({x: saved.dates[j], y: savedPayoutRatios[j]});
+          }
+
+          // Update all charts with the saved expectation as the projection (future data from today)
+          if (chart !== undefined) { updateChart(chart, newEpses, false); }
+          if (revChart !== undefined) { updateChart(revChart, newRevenues, false); }
+          if (marginChart !== undefined) { updateChart(marginChart, newMargins, false); }
+          if (shareCountChart !== undefined) { updateChart(shareCountChart, newShareCounts, false); }
+          if (peChart !== undefined) { updateChart(peChart, newPeRatios, false); }
+          if (totalPayoutChart !== undefined) { updateChart(totalPayoutChart, newPayoutRatios, false); }
+          if (bookValueChart !== undefined) { updateChart(bookValueChart, newBookValues, false); }
+
+          // Restore saved expectation into calculatorResult
+          $("#calculatorResult").html(JSON.stringify(saved));
+
+          // Show the actual return from endDate to latest
+          var actualCagrSpan = document.getElementById("actual-cagr");
+          var actualCagr = actualCagrSpan ? actualCagrSpan.innerText : null;
+          if (actualCagr && actualCagr !== "null" && actualCagr !== "") {
+              $("#backtest-result").html("Actual CAGR from " + endDateStr + " to latest: " + parseFloat(actualCagr).toFixed(2) + "%");
+          } else {
+              $("#backtest-result").html("Actual return data not available.");
+          }
+
+          // Reveal company name
+          var companyNameSpan = document.getElementById("company-name");
+          var companyName = companyNameSpan ? companyNameSpan.innerText : "";
+          if (companyName) {
+              document.title = companyName + " complex DCF calculator";
+              var stockNameEl = document.getElementById("stock-name");
+              if (stockNameEl) {
+                  stockNameEl.innerText = companyName + " complex DCF calculator";
+              }
+          }
+      }).catch(function(err) {
+          console.error("Backtest chart update failed", err);
+          $("#backtest-result").html("Backtest failed to load latest data.");
+      });
+  }
+
   function convertFx(a, fx) {
     return a*fx;
   }

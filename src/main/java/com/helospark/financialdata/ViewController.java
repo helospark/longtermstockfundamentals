@@ -1,5 +1,7 @@
 package com.helospark.financialdata;
 
+import static com.helospark.financialdata.service.Helpers.findIndexWithOrBeforeDate;
+
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -48,8 +50,6 @@ import com.helospark.financialdata.service.ReturnWithDividendCalculator;
 import com.helospark.financialdata.service.RoicCalculator;
 import com.helospark.financialdata.service.SymbolAtGlanceProvider;
 import com.helospark.financialdata.service.exchanges.Exchanges;
-
-import static com.helospark.financialdata.service.Helpers.findIndexWithOrBeforeDate;
 import com.helospark.financialdata.util.glance.AtGlanceData;
 import com.helospark.financialdata.util.spconstituents.PortfolioCompareGenerator;
 
@@ -501,7 +501,8 @@ public class ViewController {
             @RequestParam(required = false, name = "endPayout") Double endPayoutRatio,
             @RequestParam(required = false, name = "type") String type,
             @RequestParam(required = false, name = "historical") String historical,
-            @RequestParam(required = false, name = "endDate") String endDate) {
+            @RequestParam(required = false, name = "endDate") String endDate,
+            @RequestParam(required = false, name = "stockGame") boolean stockGame) {
         if (!symbolIndexProvider.doesCompanyExists(stock)) {
             redirectAttributes.addAttribute("generalInfo", "stock_not_found");
             return "redirect:/";
@@ -520,13 +521,19 @@ public class ViewController {
                 LocalDate now = LocalDate.now();
                 final LocalDate fxDate;
                 final int index;
+                final double offset;
                 if (endDate != null) {
                     LocalDate endDateLocal = LocalDate.parse(endDate);
                     int computedIndex = findIndexWithOrBeforeDate(company.financials, endDateLocal);
                     index = computedIndex < 0 ? 0 : computedIndex;
                     fxDate = endDateLocal;
+                    offset = Math.abs(ChronoUnit.DAYS.between(endDateLocal, now)) / 365.0;
+
+                    Optional<Double> actualCagr = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, now);
+                    model.addAttribute("actualCagr", actualCagr.orElse(null));
                 } else {
                     index = 0;
+                    offset = 0.0;
                     fxDate = now;
                 }
                 double latestPriceInTradingCurrency;
@@ -587,7 +594,7 @@ public class ViewController {
                 if (company.financials.size() > 0) {
                     Double startGrowth = startGrowthParam;
                     if (startGrowth == null) {
-                        startGrowth = GrowthCalculator.getMedianRevenueGrowth(company.financials, 8, 0.0).orElse(10.0);
+                        startGrowth = GrowthCalculator.getMedianRevenueGrowth(company.financials, 8, offset).orElse(10.0);
                     }
                     Double startMargin = startMarginParam;
                     if (startMargin == null) {
@@ -678,6 +685,7 @@ public class ViewController {
                     model.addAttribute("calculatorType", type);
                     model.addAttribute("historical", historical);
                     model.addAttribute("endDate", endDate);
+                    model.addAttribute("stockGame", stockGame);
                     if (tradingCurrency.equals(reportedCurrency)) {
                         model.addAttribute("reportingCurrencyToTradingCurrencyRate", 1.0);
                     } else {

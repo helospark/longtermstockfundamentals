@@ -24,7 +24,8 @@
   <script src="../js/charts-common.js"></script>
   <script src="/js/common.js"></script>
   
-  <title th:text="${companyName} + ' complex DCF calculator'"></title>
+  <title th:if="${stockGame != true}" th:text="${companyName} + ' complex DCF calculator'"></title>
+  <title th:if="${stockGame == true}">**** complex DCF calculator</title>
 </head>
 <body>
 
@@ -36,7 +37,7 @@
   <span id="hidePrice" th:text="${hidePrice}" style="display:none"></span>
   <span id="stockToLoad" th:text="${stockToLoad}" style="display:none"></span>
   <span id="calculatorResult" style="display:none"></span>
-  <h2 style="float:left"><span id="stock-name" th:text="${companyName} + ' complex DCF calculator'"></span></h2>
+  <h2 id="stock-name" style="float:left"><span th:if="${stockGame != true}" th:text="${companyName} + ' complex DCF calculator'"></span><span th:if="${stockGame == true}">**** complex DCF calculator</span></h2>
   <h5 id="add-to-watchlist-header" style="float:left" th:if="${isLoggedIn}"><span class="badge bg-primary" onclick="addToWatchlist()">Watchlist</span></h5>
   <h5 id="added-watchlist-header" style="float:left" th:if="${isLoggedIn} and ${calculatorPrice}"><a th:href="${calculatorUri}"><span class="badge bg-secondary" th:text="'Saved target: ' + ${tradingCurrencySymbol} + ${calculatorPrice}"></span></a></h5>
   <h5 id="historical-expectation-watchlist-header" style="float:left; margin-left: 20px; margin-top: 4px;" th:if="${isLoggedIn} and ${calculatorPrice}">
@@ -181,6 +182,12 @@
 
 <h3 id="fair_value">Value: </h3>
 <span id="current_price"></span>
+<div th:if="${endDate != null}" id="backtest-container" style="margin-top: 10px;">
+  <button class="btn btn-warning btn-sm" onclick="runBacktest()">Backtest</button>
+  <div id="backtest-result" style="margin-top: 5px;"></div>
+</div>
+<span id="actual-cagr" th:text="${actualCagr}" style="display:none"></span>
+<span id="company-name" th:text="${companyName}" style="display:none"></span>
 
 <div id="charts">
 </div>

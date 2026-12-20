@@ -1252,7 +1252,7 @@ function createChart(urlPath, title, chartOptions) {
           url += "?" + parameterString;
         }
         console.log("Fetching: " + url);
-        fetch(url)
+        return fetch(url)
           .then(res => res.json())
           .then(out => {
                       for (index = 0; index < out.length; index++) {
@@ -1478,6 +1478,7 @@ function createChart(urlPath, title, chartOptions) {
   $(window).scroll(updateFunction);
   updateFunction();
 
+  chart.doUpdateChart = doUpdateChart;
   return chart;
     
 
