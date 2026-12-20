@@ -86,9 +86,8 @@ public class ViewController {
     @GetMapping("/stock/{stock}")
     public String stock(@PathVariable("stock") String stock, Model model, HttpServletRequest request, RedirectAttributes redirectAttributes,
             @RequestParam(required = false, name = "stockGame") boolean stockGame) {
-        // In stock-game mode the ticker is passed base64-encoded (prefixed with "base64:")
-        // so the ticker is not revealed in the URL to the user.
-        if (stockGame && stock != null && stock.startsWith("base64:")) {
+        // Support base64-encoded ticker (prefixed with "base64:") so the ticker is not revealed in the URL.
+        if (stock != null && stock.startsWith("base64:")) {
             String encoded = stock.substring("base64:".length());
             stock = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
         }
@@ -125,7 +124,9 @@ public class ViewController {
             @RequestParam(name = "minMarketCap", required = false, defaultValue = "0.0") double minMarketCap,
             @RequestParam(name = "revenueGrowth", required = false) Double revenueGrowthFilter,
             @RequestParam(name = "minDrawdown", required = false) Double minDrawdown,
-            @RequestParam(name = "minInvestmentScore", required = false) Double minInvestmentScore) {
+            @RequestParam(name = "minInvestmentScore", required = false) Double minInvestmentScore,
+            @RequestParam(required = false, name = "stock") String stockBase64,
+            @RequestParam(required = false, name = "endDate") String endDateString) {
         LocalDate randomDate = getRandomDate(startYear, endYear);
         Set<String> symbolsRaw;
 
@@ -139,6 +140,18 @@ public class ViewController {
         }
         if (minMarketCap > 10.0) {
             minMarketCap = 10.0;
+        }
+
+        // If a base64-encoded stock was passed (stock game "Show" / "Exit"), use that stock directly
+        String forcedStock = null;
+        if (stockBase64 != null && stockBase64.startsWith("base64:")) {
+            String encoded = stockBase64.substring("base64:".length());
+            forcedStock = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
+        }
+
+        // Override the random date with endDate if provided (navigating between stock/calculator while in game)
+        if (endDateString != null) {
+            randomDate = LocalDate.parse(endDateString);
         }
 
         switch (selection) {
@@ -171,50 +184,56 @@ public class ViewController {
         CompanyFinancials companyDateLimited = null;
         boolean found = false;
 
-        for (int i = 0; i < 1000 && i < symbols.size(); ++i) {
-            stock = symbols.get(i);
+        if (forcedStock != null && symbolIndexProvider.doesCompanyExists(forcedStock)) {
+            stock = forcedStock;
+            companyDateLimited = DataLoader.readFinancials(stock, randomDate);
+            found = companyDateLimited != null && companyDateLimited.financials.size() > 10;
+        } else {
+            for (int i = 0; i < 1000 && i < symbols.size(); ++i) {
+                stock = symbols.get(i);
 
-            AtGlanceData atGlance = atGlanceData.get(stock);
+                AtGlanceData atGlance = atGlanceData.get(stock);
 
-            if (atGlance != null &&
-                    atGlance.marketCapUsd / 1000.0 > minMarketCap &&
-                    minValue(revenueGrowthFilter, atGlance.revenueGrowth2yr) &&
-                    minValue(minDrawdown, atGlance.drawdown) &&
-                    minValue(minInvestmentScore, atGlance.investmentScore)) {
+                if (atGlance != null &&
+                        atGlance.marketCapUsd / 1000.0 > minMarketCap &&
+                        minValue(revenueGrowthFilter, atGlance.revenueGrowth2yr) &&
+                        minValue(minDrawdown, atGlance.drawdown) &&
+                        minValue(minInvestmentScore, atGlance.investmentScore)) {
 
-                companyDateLimited = DataLoader.readFinancials(stock, randomDate);
+                    companyDateLimited = DataLoader.readFinancials(stock, randomDate);
 
-                if (companyDateLimited.profile == null) {
-                    continue;
+                    if (companyDateLimited.profile == null) {
+                        continue;
+                    }
+
+                    if (selection.equals(StockSourceSelection.US_HEADQUARTER) && !"US".equals(companyDateLimited.profile.country)) {
+                        continue;
+                    }
+
+                    if (companyDateLimited.financials.size() < 10) {
+                        continue;
+                    }
+                    if (startYear - companyDateLimited.financials.get(0).date.getYear() > 2) { // company has not reported for 2 years, probably delisted or bankrupt already
+                        continue;
+                    }
+
+                    if (companyDateLimited.financials.size() > 10) {
+                        found = true;
+                        break;
+                    }
                 }
 
-                if (selection.equals(StockSourceSelection.US_HEADQUARTER) && !"US".equals(companyDateLimited.profile.country)) {
-                    continue;
-                }
-
-                if (companyDateLimited.financials.size() < 10) {
-                    continue;
-                }
-                if (startYear - companyDateLimited.financials.get(0).date.getYear() > 2) { // company has not reported for 2 years, probably delisted or bankrupt already
-                    continue;
-                }
-
-                if (companyDateLimited.financials.size() > 10) {
-                    found = true;
-                    break;
-                }
             }
 
-        }
-
-        if (companyDateLimited == null || !found) {
-            System.out.println("EMPTY game filter");
-            for (int i = 0; i < symbols.size(); ++i) {
-                stock = symbols.get(i);
-                CompanyFinancials company = DataLoader.readFinancials(stock);
-                companyDateLimited = DataLoader.readFinancials(stock, randomDate);
-                if (company.financials.size() > 10 && companyDateLimited.financials.size() > 10) {
-                    break;
+            if (companyDateLimited == null || !found) {
+                System.out.println("EMPTY game filter");
+                for (int i = 0; i < symbols.size(); ++i) {
+                    stock = symbols.get(i);
+                    CompanyFinancials company = DataLoader.readFinancials(stock);
+                    companyDateLimited = DataLoader.readFinancials(stock, randomDate);
+                    if (company.financials.size() > 10 && companyDateLimited.financials.size() > 10) {
+                        break;
+                    }
                 }
             }
         }
@@ -513,9 +532,8 @@ public class ViewController {
             @RequestParam(required = false, name = "historical") String historical,
             @RequestParam(required = false, name = "endDate") String endDate,
             @RequestParam(required = false, name = "stockGame") boolean stockGame) {
-        // In stock-game mode the ticker is passed base64-encoded (prefixed with "base64:")
-        // so the ticker is not revealed in the URL to the user.
-        if (stockGame && stock != null && stock.startsWith("base64:")) {
+        // Support base64-encoded ticker (prefixed with "base64:") so the ticker is not revealed in the URL.
+        if (stock != null && stock.startsWith("base64:")) {
             String encoded = stock.substring("base64:".length());
             stock = new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
         }

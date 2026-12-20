@@ -78,6 +78,7 @@
                 <button type="button" class="btn btn-outline-dark" onclick="openCalculator()">Calculator</button>
                 <button type="button" class="btn btn-outline-secondary" onclick="openConfigModal()">Configure</button>
                 <button type="button" class="btn btn-outline-secondary" onclick="showScoreboardModal()">Score</button>
+                <button type="button" class="btn btn-outline-danger" onclick="exitStockGame()">Exit stock game</button>
             </div>
     
         </section>
@@ -187,6 +188,11 @@
                 window.open(url, '_blank');
             }
 
+            function exitStockGame() {
+                var stock = document.getElementById("stock").innerText;
+                window.location.href = "/stock/" + stock;
+            }
+
         </script>
     </div>
 
@@ -238,6 +244,7 @@
    </div>
    
   <span id="stock" th:text="${stock}" style="display:none"></span>
+  <span id="stock-base64" th:text="${stockBase64}" style="display:none"></span>
   <span id="stockGame" th:text="${stockGame}" style="display:none"></span>
   <span id="endDate" th:text="${stockGameData.date}" style="display:none" th:if="${stockGame == true}"></span>
   

@@ -36,6 +36,7 @@
 
 <div id="content">
   <span id="stock" th:text="${stock}" style="display:none"></span>
+  <span id="stock-base64" th:text="${stockBase64}" style="display:none"></span>
   <span id="hidePrice" th:text="${hidePrice}" style="display:none"></span>
   <span id="stockToLoad" th:text="${stockToLoad}" style="display:none"></span>
   <span id="calculatorResult" style="display:none"></span>
@@ -234,6 +235,7 @@
               <a th:href="${stockGame == true} ? '/stock/base64:' + ${stockBase64} + '?stockGame=true' : '/stock/' + ${stock}" class="btn btn-outline-dark">Show</a>
               <button type="button" class="btn btn-outline-secondary" onclick="openConfigModal()">Configure</button>
               <button type="button" class="btn btn-outline-secondary" onclick="showScoreboardModal()">Score</button>
+              <button type="button" class="btn btn-outline-danger" onclick="exitStockGame()">Exit stock game</button>
           </div>
   
       </section>
@@ -298,6 +300,12 @@
               }
               runBacktest();
           }
+
+          function exitStockGame() {
+              var stock = document.getElementById("stock").innerText;
+              window.location.href = "/calculator/" + stock;
+          }
+
       </script>
   </div>
 
