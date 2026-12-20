@@ -531,6 +531,13 @@ public class ViewController {
 
                     Optional<Double> actualCagr = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, now);
                     model.addAttribute("actualCagr", actualCagr.orElse(null));
+
+                    LocalDate tenYearEnd = endDateLocal.plusYears(10);
+                    if (tenYearEnd.isAfter(now)) {
+                        tenYearEnd = now;
+                    }
+                    Optional<Double> actualCagr10yr = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, tenYearEnd);
+                    model.addAttribute("actualCagr10yr", actualCagr10yr.orElse(null));
                 } else {
                     index = 0;
                     offset = 0.0;
@@ -603,7 +610,7 @@ public class ViewController {
 
                     Double startShareCountGrowth = startShareChangeParam;
                     if (startShareCountGrowth == null) {
-                        startShareCountGrowth = GrowthCalculator.getShareCountGrowthInInterval(company.financials, 5, 0).orElse(0.0);
+                        startShareCountGrowth = GrowthCalculator.getShareCountGrowthInInterval(company.financials, offset + 5, offset).orElse(0.0);
                     }
                     double endGrowth = nonNullOf(endGrowthParam, startGrowth * 0.5);
 

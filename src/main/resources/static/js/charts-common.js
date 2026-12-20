@@ -1470,6 +1470,7 @@ function createChart(urlPath, title, chartOptions) {
         if (chart == null) {
           chart = new Chart(canvas, chartConfig);
           chartConfig.onFirstLoadedCallbacks.forEach(callback => callback(chart));
+          chart.doUpdateChart = doUpdateChart;
         }
         doUpdateChart();
   }};
@@ -1478,7 +1479,9 @@ function createChart(urlPath, title, chartOptions) {
   $(window).scroll(updateFunction);
   updateFunction();
 
-  chart.doUpdateChart = doUpdateChart;
+  if (chart !== null && chart !== undefined) {
+    chart.doUpdateChart = doUpdateChart;
+  }
   return chart;
     
 

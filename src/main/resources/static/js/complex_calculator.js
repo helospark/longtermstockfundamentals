@@ -126,7 +126,7 @@
             currentMargin = startMargin - ((startMargin - endMargin) * i) / (years - 1);
             currentShareChange = startShareChange - ((startShareChange - endShareChange) * i) / (years - 1);
             payoutRatio = startPayoutRatio - ((startPayoutRatio - endPayoutRatio) * i) / (years - 1);
-            multiple = startMultiple - ((startMultiple - endMultiple) * (i + 1)) / (years - 1);
+            multiple = startMultiple - ((startMultiple - endMultiple) * (i)) / (years - 1);
 
             previousRevenue = previousRevenue * currentGrowth;
             previousShareCount = previousShareCount * currentShareChange;
@@ -385,8 +385,18 @@
           // Show the actual return from endDate to latest
           var actualCagrSpan = document.getElementById("actual-cagr");
           var actualCagr = actualCagrSpan ? actualCagrSpan.innerText : null;
+          var actualCagr10yrSpan = document.getElementById("actual-cagr-10yr");
+          var actualCagr10yr = actualCagr10yrSpan ? actualCagr10yrSpan.innerText : null;
+
+          var resultLines = [];
           if (actualCagr && actualCagr !== "null" && actualCagr !== "") {
-              $("#backtest-result").html("Actual CAGR from " + endDateStr + " to latest: " + parseFloat(actualCagr).toFixed(2) + "%");
+              resultLines.push("Actual CAGR from " + endDateStr + " to latest: " + parseFloat(actualCagr).toFixed(2) + "%");
+          }
+          if (actualCagr10yr && actualCagr10yr !== "null" && actualCagr10yr !== "") {
+              resultLines.push("Actual CAGR from " + endDateStr + " to 10 years later: " + parseFloat(actualCagr10yr).toFixed(2) + "%");
+          }
+          if (resultLines.length > 0) {
+              $("#backtest-result").html(resultLines.join("<br>"));
           } else {
               $("#backtest-result").html("Actual return data not available.");
           }
