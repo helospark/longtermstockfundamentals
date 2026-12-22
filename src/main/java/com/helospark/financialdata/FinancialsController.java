@@ -855,7 +855,10 @@ public class FinancialsController {
         List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500, endDate, pricePercent);
         CompanyFinancials company = DataLoader.readFinancials(stock, endDate);
 
-        return ReturnWithDividendCalculator.gerPriceGrowthInternalDetailed(company, prices);
+        return ReturnWithDividendCalculator.gerPriceGrowthInternalDetailed(company, prices)
+                .stream()
+                .map(a -> new SimpleDataElement(a.date.toString(), a.value))
+                .collect(Collectors.toList());
     }
 
     @GetMapping("/detailed_price")

@@ -8,6 +8,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
@@ -31,8 +32,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.helospark.financialdata.domain.CompanyFinancials;
-import com.helospark.financialdata.domain.FinancialsTtm;
 import com.helospark.financialdata.domain.HistoricalPriceElement;
+import com.helospark.financialdata.domain.SimpleDateDataElement;
 import com.helospark.financialdata.management.inspire.InspirationProvider;
 import com.helospark.financialdata.management.screener.ScreenerController;
 import com.helospark.financialdata.management.user.LoginController;
@@ -45,6 +46,7 @@ import com.helospark.financialdata.management.watchlist.repository.LatestPricePr
 import com.helospark.financialdata.management.watchlist.repository.WatchlistElement;
 import com.helospark.financialdata.management.watchlist.repository.WatchlistService;
 import com.helospark.financialdata.service.DataLoader;
+import com.helospark.financialdata.service.DrawDownService;
 import com.helospark.financialdata.service.GrowthCalculator;
 import com.helospark.financialdata.service.MarginCalculator;
 import com.helospark.financialdata.service.RatioCalculator;
@@ -240,12 +242,10 @@ public class ViewController {
 
         fillModelWithCommonStockData(stock, model, request);
 
-        FinancialsTtm limitedFinancialsNewest = companyDateLimited.financials.get(0);
         CompanyFinancials company = DataLoader.readFinancials(stock);
-        FinancialsTtm financialsNewest = company.financials.get(0);
         List<HistoricalPriceElement> prices = DataLoader.readHistoricalPrice(stock, 500);
-        double cagr = ReturnWithDividendCalculator.getCagrBetweenDetailed(company, prices, limitedFinancialsNewest.date, financialsNewest.date).orElse(0.0);
-        double totalReturn = ReturnWithDividendCalculator.getTotalReturnBetweenDetailed(company, prices, limitedFinancialsNewest.date, financialsNewest.date).orElse(0.0);
+        double cagr = ReturnWithDividendCalculator.getCagrBetweenDetailed(company, prices, randomDate, prices.get(0).date).orElse(0.0);
+        double totalReturn = ReturnWithDividendCalculator.getTotalReturnBetweenDetailed(company, prices, randomDate, prices.get(0).date).orElse(0.0);
 
         String countryName = "unknown country";
         if (companyDateLimited.profile.country != null) {
@@ -258,6 +258,43 @@ public class ViewController {
 
         model.addAttribute("stockGame", true);
         model.addAttribute("stockGameData", stockGameData);
+
+        final LocalDate endDateLocal = randomDate;
+
+        // Max drawdown and max possible return CAGR from endDate forward to present
+        List<SimpleDateDataElement> drawdownChart = DrawDownService.getDrawdownChart(DataLoader.readHistoricalPrice(stock, 500, null));
+        Optional<SimpleDateDataElement> maxDrawdownOpt = drawdownChart.stream()
+                .filter(p -> p.getDate().isAfter(endDateLocal) || p.getDate().isEqual(endDateLocal))
+                .min(Comparator.comparingDouble(a -> a.value != null ? a.value : 100.0))
+                .map(a -> new SimpleDateDataElement(a.date, 100.0 - a.value));
+        if (maxDrawdownOpt.isPresent()) {
+            model.addAttribute("maxDrawdownPercent", maxDrawdownOpt.get().value);
+            model.addAttribute("maxDrawdownDate", maxDrawdownOpt.get().date.toString());
+        }
+
+        List<SimpleDateDataElement> priceGrowth = ReturnWithDividendCalculator.gerPriceGrowthInternalDetailed(company, DataLoader.readHistoricalPrice(stock, 500, null));
+
+        SimpleDateDataElement startPrice = priceGrowth.stream()
+                .filter(p -> p.getDate().isBefore(endDateLocal) || p.getDate().isEqual(endDateLocal))
+                .max(Comparator.comparing(SimpleDateDataElement::getDate))
+                .orElse(null);
+
+        SimpleDateDataElement maxPriceAfterEndDate = priceGrowth.stream()
+                .filter(p -> p.getDate().isAfter(endDateLocal) && p.value != null)
+                .max(Comparator.comparingDouble(p -> p.value))
+                .orElse(null);
+
+        if (startPrice != null && maxPriceAfterEndDate != null) {
+            Optional<Double> maxReturnCagrOpt = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, maxPriceAfterEndDate.getDate());
+            if (maxReturnCagrOpt.isPresent()) {
+                Optional<Double> maxTotalReturnOpt = GrowthCalculator.calculateTotalReturn(maxPriceAfterEndDate.value, startPrice.value);
+                if (maxTotalReturnOpt.isPresent()) {
+                    model.addAttribute("maxReturnCagr", maxReturnCagrOpt.get());
+                    model.addAttribute("maxReturnTotalReturn", maxTotalReturnOpt.get());
+                    model.addAttribute("maxReturnDate", maxPriceAfterEndDate.getDate().toString());
+                }
+            }
+        }
 
         return "stock";
     }
@@ -552,7 +589,8 @@ public class ViewController {
 
                 var tradingCurrency = Optional.ofNullable(company.profile.currency).orElse("");
                 var reportedCurrency = Optional.ofNullable(company.profile.reportedCurrency).orElse("");
-                LocalDate now = LocalDate.now();
+                List<HistoricalPriceElement> allPrices = DataLoader.readHistoricalPrice(stock, 500, null);
+                LocalDate now = allPrices.get(0).date;
                 final LocalDate fxDate;
                 final int index;
                 final double offset;
@@ -563,14 +601,14 @@ public class ViewController {
                     fxDate = endDateLocal;
                     offset = Math.abs(ChronoUnit.DAYS.between(endDateLocal, now)) / 365.0;
 
-                    Optional<Double> actualCagr = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, now);
+                    Optional<Double> actualCagr = ReturnWithDividendCalculator.getCagrBetweenDetailed(company, allPrices, endDateLocal, now);
                     model.addAttribute("actualCagr", actualCagr.orElse(null));
 
                     LocalDate tenYearEnd = endDateLocal.plusYears(10);
                     if (tenYearEnd.isAfter(now)) {
                         tenYearEnd = now;
                     }
-                    Optional<Double> actualCagr10yr = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, tenYearEnd);
+                    Optional<Double> actualCagr10yr = ReturnWithDividendCalculator.getCagrBetweenDetailed(company, allPrices, endDateLocal, tenYearEnd);
                     model.addAttribute("actualCagr10yr", actualCagr10yr.orElse(null));
 
                     if (stockGame) {
@@ -582,15 +620,48 @@ public class ViewController {
                         }
                         String displayCompanyName = orUnknown(company.profile.companyName);
 
-                        double daysDiff = Math.abs(ChronoUnit.DAYS.between(endDateLocal, now)) / 365.0;
-                        double totalReturn = (Math.pow(1.0 + actualCagr.orElse(0.0) / 100.0, daysDiff) - 1.0) * 100.0;
+                        double totalReturn = GrowthCalculator.calculateTotalReturnFromCagr(actualCagr.orElse(0.0), endDateLocal, now);
 
-                        double daysDiff10yr = Math.abs(ChronoUnit.DAYS.between(endDateLocal, tenYearEnd)) / 365.0;
-                        double totalReturn10yr = (Math.pow(1.0 + actualCagr10yr.orElse(0.0) / 100.0, daysDiff10yr) - 1.0) * 100.0;
+                        double totalReturn10yr = GrowthCalculator.calculateTotalReturnFromCagr(actualCagr10yr.orElse(0.0), endDateLocal, tenYearEnd);
 
                         var stockGameData = new StockGameData(endDateLocal, actualCagr.orElse(0.0), industry, displayCompanyName, countryName, totalReturn);
                         model.addAttribute("stockGameData", stockGameData);
                         model.addAttribute("actualCagr10yrTotalReturn", totalReturn10yr);
+
+                        List<SimpleDateDataElement> drawdownChart = DrawDownService.getDrawdownChart(allPrices);
+                        Optional<SimpleDateDataElement> maxDrawdownOpt = drawdownChart.stream()
+                                .filter(p -> p.getDate().isAfter(endDateLocal) || p.getDate().isEqual(endDateLocal))
+                                .min(Comparator.comparingDouble(a -> a.value != null ? a.value : 100.0))
+                                .map(a -> new SimpleDateDataElement(a.date, 100.0 - a.value));
+                        if (maxDrawdownOpt.isPresent()) {
+                            // Drawdown value is already in percent, do not multiply by 100
+                            model.addAttribute("maxDrawdownPercent", maxDrawdownOpt.get().value);
+                            model.addAttribute("maxDrawdownDate", maxDrawdownOpt.get().date.toString());
+                        }
+
+                        List<SimpleDateDataElement> priceGrowth = ReturnWithDividendCalculator.gerPriceGrowthInternalDetailed(company, allPrices);
+
+                        SimpleDateDataElement startPrice = priceGrowth.stream()
+                                .filter(p -> p.getDate().isBefore(endDateLocal) || p.getDate().isEqual(endDateLocal))
+                                .max(Comparator.comparing(SimpleDateDataElement::getDate))
+                                .orElse(null);
+
+                        SimpleDateDataElement maxPriceAfterEndDate = priceGrowth.stream()
+                                .filter(p -> p.getDate().isAfter(endDateLocal) && p.value != null)
+                                .max(Comparator.comparingDouble(p -> p.value))
+                                .orElse(null);
+
+                        if (startPrice != null && maxPriceAfterEndDate != null) {
+                            Optional<Double> maxReturnCagrOpt = ReturnWithDividendCalculator.getCagrBetween(company, endDateLocal, maxPriceAfterEndDate.getDate());
+                            if (maxReturnCagrOpt.isPresent()) {
+                                Optional<Double> maxTotalReturnOpt = GrowthCalculator.calculateTotalReturn(maxPriceAfterEndDate.value, startPrice.value);
+                                if (maxTotalReturnOpt.isPresent()) {
+                                    model.addAttribute("maxReturnCagr", maxReturnCagrOpt.get());
+                                    model.addAttribute("maxReturnTotalReturn", maxTotalReturnOpt.get());
+                                    model.addAttribute("maxReturnDate", maxPriceAfterEndDate.getDate().toString());
+                                }
+                            }
+                        }
                     }
                 } else {
                     index = 0;
@@ -599,7 +670,7 @@ public class ViewController {
                 }
                 double latestPriceInTradingCurrency;
                 if (endDate != null && company.financials.size() > 0) {
-                    latestPriceInTradingCurrency = company.financials.get(index).price;
+                    latestPriceInTradingCurrency = company.financials.get(index).priceTradingCurrency;
                 } else {
                     latestPriceInTradingCurrency = latestPriceProvider.provideLatestPrice(stock);
                     if (tradingCurrency.equals("GBp")) {
@@ -666,7 +737,7 @@ public class ViewController {
                     if (startShareCountGrowth == null) {
                         startShareCountGrowth = GrowthCalculator.getShareCountGrowthInInterval(company.financials, offset + 5, offset).orElse(0.0);
                     }
-                    double endGrowth = nonNullOf(endGrowthParam, startGrowth * 0.5);
+                    double endGrowth = nonNullOf(endGrowthParam, startGrowth * 0.7);
 
                     Double endShareCountGrowth = endShareChangeParam;
                     if (endShareCountGrowth == null) {
@@ -698,12 +769,12 @@ public class ViewController {
 
                             endMultiple = fairPB;
                         } else {
-                            endMultiple = 12.0;
+                            endMultiple = 14.0;
                             if (endGrowth > 12) {
-                                endMultiple = endGrowth;
+                                endMultiple = endGrowth * 1.4;
                             }
-                            if (endMultiple > 24) {
-                                endMultiple = 24.0;
+                            if (endMultiple > 26) {
+                                endMultiple = 26.0;
                             }
                         }
                     }

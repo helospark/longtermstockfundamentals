@@ -15,7 +15,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import com.helospark.financialdata.domain.CompanyFinancials;
 import com.helospark.financialdata.domain.FinancialsTtm;
 import com.helospark.financialdata.domain.HistoricalPriceElement;
-import com.helospark.financialdata.domain.SimpleDataElement;
 import com.helospark.financialdata.domain.SimpleDateDataElement;
 
 public class ReturnWithDividendCalculator {
@@ -53,7 +52,7 @@ public class ReturnWithDividendCalculator {
         return result;
     }
 
-    public static List<SimpleDataElement> gerPriceGrowthInternalDetailed(CompanyFinancials company, List<HistoricalPriceElement> prices) {
+    public static List<SimpleDateDataElement> gerPriceGrowthInternalDetailed(CompanyFinancials company, List<HistoricalPriceElement> prices) {
         double shareCount = 1.0;
 
         if (prices.size() <= 1 || company.financials.size() <= 1) {
@@ -63,10 +62,10 @@ public class ReturnWithDividendCalculator {
         int nextDividendIndex = Helpers.findIndexWithOrBeforeDateSafe(company.financials, prices.get(prices.size() - 1).date);
         LocalDate nextDate = company.financials.get(nextDividendIndex).date;
 
-        List<SimpleDataElement> result = new ArrayList<>();
+        List<SimpleDateDataElement> result = new ArrayList<>();
         for (int i = prices.size() - 1; i >= 0; --i) {
             double value = prices.get(i).close * shareCount;
-            result.add(new SimpleDataElement(prices.get(i).date.toString(), value));
+            result.add(new SimpleDateDataElement(prices.get(i).date, value));
 
             if (prices.get(i).date.isAfter(nextDate) && nextDividendIndex >= 0) {
                 FinancialsTtm financialsTtm = company.financials.get(nextDividendIndex);
@@ -96,12 +95,12 @@ public class ReturnWithDividendCalculator {
     }
 
     public static Optional<Double> getCagrBetweenDetailed(CompanyFinancials company, List<HistoricalPriceElement> prices, LocalDate startDate, LocalDate endDate) {
-        List<SimpleDataElement> result = gerPriceGrowthInternalDetailed(company, prices);
+        List<SimpleDateDataElement> result = gerPriceGrowthInternalDetailed(company, prices);
         int startIndex = Helpers.findIndexWithOrBeforeDate(result, startDate);
         int endIndex = Helpers.findIndexWithOrBeforeDate(result, endDate);
 
         if (startIndex != -1 && endIndex != -1) {
-            return GrowthCalculator.calculateAnnualGrowth(result.get(startIndex).value, LocalDate.parse(result.get(startIndex).date), result.get(endIndex).value, LocalDate.parse(result.get(endIndex).date));
+            return GrowthCalculator.calculateAnnualGrowth(result.get(startIndex).value, result.get(startIndex).date, result.get(endIndex).value, result.get(endIndex).date);
         } else {
             return Optional.empty();
         }

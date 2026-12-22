@@ -66,10 +66,21 @@
             <div id="revealSection" class="alert alert-info d-none" role="alert">
                 <span id="actualCagrResult" class="d-none" th:text="${#numbers.formatDecimal(stockGameData.cagr, 1, 2)}"></span>
                 <span id="totalReturnResult" class="d-none" th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)}"></span>
-                The company actually returned 
+                <span id="maxReturnCagrResult" class="d-none" th:text="${#numbers.formatDecimal(maxReturnCagr, 1, 2)}"></span>
+                <span id="maxDrawdownResult" class="d-none" th:text="${#numbers.formatDecimal(maxDrawdownPercent, 1, 2)}"></span>
+                
+                The company is <strong th:text="${stock} + ' (' + ${stockGameData.name} + ')'">AAPL (Apple Inc.)</strong>.<br/>
+                
+                Since <span th:text="${stockGameData.date}">2015-01-01</span> the company returned 
                 <strong th:text="${#numbers.formatDecimal(stockGameData.cagr, 1, 2)} + '%'">12.34%</strong> 
-                CAGR (total <strong th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)} + '%'">12.34%</strong>) since <span th:text="${stockGameData.date}">2015-01-01</span>. 
-                The company is <strong th:text="${stock} + ' (' + ${stockGameData.name} + ')'">AAPL (Apple Inc.)</strong>.
+                CAGR (total <strong th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)} + '%'">12.34%</strong>). <br/>
+                Maximum possible return CAGR:
+                <strong th:text="${#numbers.formatDecimal(maxReturnCagr, 1, 2)} + '%'">12.34%</strong>
+                (total <strong th:text="${#numbers.formatDecimal(maxReturnTotalReturn, 1, 2)} + '%'">12.34%</strong>) on <span th:text="${maxReturnDate}">2015-01-01</span> with
+                maximum drawdown:
+                <strong th:text="${#numbers.formatDecimal(maxDrawdownPercent, 1, 2)} + '%'">12.34%</strong>
+                on <span th:text="${maxDrawdownDate}">2015-01-01</span>. <br />
+                
             </div>
     
             <div class="d-flex gap-2 stock-game-buttons">

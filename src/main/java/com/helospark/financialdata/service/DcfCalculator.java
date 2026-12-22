@@ -147,18 +147,24 @@ public class DcfCalculator {
         double startGrowth = GrowthCalculator.getMedianRevenueGrowth(company.financials, 8, offsetYear).orElse(10.0);
         double startMargin = MarginCalculator.getAvgNetMargin(company.financials, index) * 100.0;
         double startShareCountGrowth = GrowthCalculator.getShareCountGrowthInInterval(company.financials, 5 + offsetYear, offsetYear).orElse(0.0);
-        double endGrowth = startGrowth * 0.5;
+        double endGrowth = startGrowth * 0.7;
 
         double endShareCountGrowth = startShareCountGrowth;
 
-        double endMultiple = 12.0;
+        double endMultiple = 14.0;
         if (endGrowth > 12) {
-            endMultiple = endGrowth;
+            endMultiple = endGrowth * 1.4;
         }
         if (endMultiple > 24) {
             endMultiple = 24.0;
         }
         double endMargin = startMargin;
+
+        double payoutRatio = RatioCalculator.calculateDividendPayoutRatioAvg(company.financials, index) * 100.0;
+
+        if (payoutRatio > 100) {
+            payoutRatio = 100;
+        }
 
         CalculatorParameters calculatorParameters = new CalculatorParameters();
         calculatorParameters.discount = discount;
@@ -167,8 +173,8 @@ public class DcfCalculator {
         calculatorParameters.endMargin = endMargin;
         calculatorParameters.startMargin = startMargin;
         calculatorParameters.endMultiple = endMultiple;
-        calculatorParameters.endPayout = 100.0;
-        calculatorParameters.startPayout = 100.0;
+        calculatorParameters.endPayout = payoutRatio;
+        calculatorParameters.startPayout = payoutRatio;
         calculatorParameters.startShChange = startShareCountGrowth;
         calculatorParameters.endShChange = endShareCountGrowth;
         return calculatorParameters;

@@ -41,9 +41,9 @@
   <span id="stockToLoad" th:text="${stockToLoad}" style="display:none"></span>
   <span id="calculatorResult" style="display:none"></span>
   <h2 id="stock-name" style="float:left"><span th:if="${stockGame != true}" th:text="${companyName} + ' complex DCF calculator'"></span><span th:if="${stockGame == true}">**** complex DCF calculator</span></h2>
-  <h5 id="add-to-watchlist-header" style="float:left" th:if="${isLoggedIn}"><span class="badge bg-primary" onclick="addToWatchlist()">Watchlist</span></h5>
-  <h5 id="added-watchlist-header" style="float:left" th:if="${isLoggedIn} and ${calculatorPrice}"><a th:href="${calculatorUri}"><span class="badge bg-secondary" th:text="'Saved target: ' + ${tradingCurrencySymbol} + ${calculatorPrice}"></span></a></h5>
-  <h5 id="historical-expectation-watchlist-header" style="float:left; margin-left: 20px; margin-top: 4px;" th:if="${isLoggedIn} and ${calculatorPrice}">
+  <h5 id="add-to-watchlist-header" style="float:left" th:if="${isLoggedIn} and ${endDate == null}"><span class="badge bg-primary" onclick="addToWatchlist()">Watchlist</span></h5>
+  <h5 id="added-watchlist-header" style="float:left" th:if="${isLoggedIn} and ${calculatorPrice} and ${endDate == null}"><a th:href="${calculatorUri}"><span class="badge bg-secondary" th:text="'Saved target: ' + ${tradingCurrencySymbol} + ${calculatorPrice}"></span></a></h5>
+  <h5 id="historical-expectation-watchlist-header" style="float:left; margin-left: 20px; margin-top: 4px;" th:if="${isLoggedIn} and ${calculatorPrice} and ${endDate == null}">
   
     <div class="expectation-dropdown">
       <button class="btn btn-sm btn-info dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -219,15 +219,24 @@
           </form>
   
           <div id="revealSection" class="alert alert-info d-none" role="alert">
+              The company is <strong th:text="${stock} + ' (' + ${stockGameData.name} + ')'">AAPL (Apple Inc.)</strong>. <br/>
+              
               <span id="actualCagrResult" class="d-none" th:text="${#numbers.formatDecimal(stockGameData.cagr, 1, 2)}"></span>
               <span id="totalReturnResult" class="d-none" th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)}"></span>
-              The company actually returned
+              <span id="maxReturnCagrResult" class="d-none" th:text="${#numbers.formatDecimal(maxReturnCagr, 1, 2)}"></span>
+              <span id="maxDrawdownResult" class="d-none" th:text="${#numbers.formatDecimal(maxDrawdownPercent, 1, 2)}"></span>
+              
+              Since <span th:text="${stockGameData.date}">2015-01-01</span> the company returned
               <strong th:text="${#numbers.formatDecimal(stockGameData.cagr, 1, 2)} + '%'">12.34%</strong>
-              CAGR (total <strong th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)} + '%'">12.34%</strong>) since <span th:text="${stockGameData.date}">2015-01-01</span>.<br>
-              Over 10 years:
+              CAGR (total <strong th:text="${#numbers.formatDecimal(stockGameData.totalReturn, 1, 2)} + '%'">12.34%</strong>) and over 10 years:
               <strong th:text="${#numbers.formatDecimal(actualCagr10yr, 1, 2)} + '%'">12.34%</strong>
-              CAGR (total <strong th:text="${#numbers.formatDecimal(actualCagr10yrTotalReturn, 1, 2)} + '%'">12.34%</strong>) since <span th:text="${stockGameData.date}">2015-01-01</span>. <br />
-              The company is <strong th:text="${stock} + ' (' + ${stockGameData.name} + ')'">AAPL (Apple Inc.)</strong>.
+              CAGR (total <strong th:text="${#numbers.formatDecimal(actualCagr10yrTotalReturn, 1, 2)} + '%'">12.34%</strong>) <br />
+              Maximum possible return CAGR:
+              <strong th:text="${#numbers.formatDecimal(maxReturnCagr, 1, 2)} + '%'">12.34%</strong>
+              (total <strong th:text="${#numbers.formatDecimal(maxReturnTotalReturn, 1, 2)} + '%'">12.34%</strong>) on <span th:text="${maxReturnDate}">2015-01-01</span>,
+              with maximum drawdown:
+              <strong th:text="${#numbers.formatDecimal(maxDrawdownPercent, 1, 2)} + '%'">12.34%</strong>
+              on <span th:text="${maxDrawdownDate}">2015-01-01</span>. <br />
           </div>
   
           <div class="d-flex gap-2 stock-game-buttons">

@@ -473,4 +473,16 @@ public class GrowthCalculator {
         return Optional.of(((nowFinancialTtm.close / thenFinancialTtm.close) - 1.0) * 100.0);
     }
 
+    public static double calculateTotalReturnFromCagr(double cagrPercent, LocalDate startDate, LocalDate endDate) {
+        double years = Math.abs(ChronoUnit.DAYS.between(startDate, endDate)) / 365.0;
+        return (Math.pow(1.0 + cagrPercent / 100.0, years) - 1.0) * 100.0;
+    }
+
+    public static Optional<Double> calculateTotalReturn(double endValue, double startValue) {
+        if (startValue <= 0 || endValue <= 0 || Double.isNaN(endValue) || Double.isNaN(startValue)) {
+            return Optional.empty();
+        }
+        return Optional.of((endValue / startValue - 1.0) * 100.0);
+    }
+
 }
