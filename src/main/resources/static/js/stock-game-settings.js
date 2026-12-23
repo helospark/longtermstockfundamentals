@@ -1,4 +1,6 @@
 let gameModal;
+let scoreboardModal;
+let scoreboardTable;
 
 
 // Helper to get settings or reasonable defaults
@@ -306,11 +308,26 @@ function showScoreboardModal() {
         </div>`;
 
     // 3. Inject Content & Render Modal
+    // Cleanup previous instance to avoid stacked backdrops and duplicate handlers
+    if (scoreboardModal) {
+        scoreboardModal.hide();
+        scoreboardModal.dispose();
+        scoreboardModal = null;
+    }
+    if (scoreboardTable) {
+        scoreboardTable.destroy();
+        scoreboardTable = null;
+    }
+    // Remove previously bound namespaced handlers
+    $('#very-large-generic-modal').off('shown.bs.modal.scoreboard');
+    $('#scoreboardTable').off('click.scoreboard', '.delete-row-btn');
+    $('#clearAllScoresBtn').off('click.scoreboard');
+
     $("#very-large-generic-modal .modal-content").html(html);
-    const gameModal = new bootstrap.Modal(document.getElementById("very-large-generic-modal"));
+    scoreboardModal = new bootstrap.Modal(document.getElementById("very-large-generic-modal"));
     
     // Initialize DataTables for scrolling and ordering
-    const table = $('#scoreboardTable').DataTable({
+    scoreboardTable = $('#scoreboardTable').DataTable({
         scrollY: '300px',
         scrollCollapse: true,
         paging: false,
@@ -319,15 +336,15 @@ function showScoreboardModal() {
         order: [[0, 'desc']]
     });
 
-    gameModal.show();
+    scoreboardModal.show();
 
     // Re-adjust DataTables scroll headers when modal fully animates open
-    $('#very-large-generic-modal').on('shown.bs.modal', function () {
-        table.columns.adjust().draw();
+    $('#very-large-generic-modal').on('shown.bs.modal.scoreboard', function () {
+        scoreboardTable.columns.adjust().draw();
     });
 
     // 4. Handle Delete Row
-    $('#scoreboardTable').on('click', '.delete-row-btn', function () {
+    $('#scoreboardTable').on('click.scoreboard', '.delete-row-btn', function () {
         const targetIndex = $(this).data('index');
         scores.splice(targetIndex, 1);
         localStorage.setItem('stockGameScoreboard', JSON.stringify(scores));
@@ -335,7 +352,7 @@ function showScoreboardModal() {
     });
 
     // 5. Handle Delete All
-    $('#clearAllScoresBtn').on('click', function () {
+    $('#clearAllScoresBtn').on('click.scoreboard', function () {
         if (confirm("Are you sure you want to delete all saved scores?")) {
             localStorage.removeItem('stockGameScoreboard');
             showScoreboardModal(); // Refresh view

@@ -126,7 +126,7 @@
             currentMargin = startMargin - ((startMargin - endMargin) * i) / (years - 1);
             currentShareChange = startShareChange - ((startShareChange - endShareChange) * i) / (years - 1);
             payoutRatio = startPayoutRatio - ((startPayoutRatio - endPayoutRatio) * i) / (years - 1);
-            multiple = startMultiple - ((startMultiple - endMultiple) * (i)) / (years - 1);
+            multiple = startMultiple - ((startMultiple - endMultiple) * (i + 1)) / years;
 
             previousRevenue = previousRevenue * currentGrowth;
             previousShareCount = previousShareCount * currentShareChange;

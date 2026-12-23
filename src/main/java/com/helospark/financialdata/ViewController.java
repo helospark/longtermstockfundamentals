@@ -804,11 +804,10 @@ public class ViewController {
                     model.addAttribute("endMargin", String.format("%.2f", endMargin));
                     model.addAttribute("shareChange", String.format("%.2f", startShareCountGrowth));
                     model.addAttribute("endShareChange", String.format("%.2f", endShareCountGrowth));
+                    model.addAttribute("startMultiple", String.format("%.2f", startMultiple));
                     if (type.equals("residual_income")) {
-                        model.addAttribute("startMultiple", String.format("%.2f", startMultiple));
                         model.addAttribute("endMultiple", String.format("%.2f", endMultiple));
                     } else {
-                        model.addAttribute("startMultiple", String.format("%.0f", startMultiple));
                         model.addAttribute("endMultiple", String.format("%.0f", endMultiple));
                     }
                     model.addAttribute("discount", String.format("%.0f", discount));
